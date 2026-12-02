@@ -1,4 +1,5 @@
 testthat::test_that("prepInputsStandAgeMap works", {
+  testthat::skip_if_not_installed("curl") # skip_if_offline() needs it
   testthat::skip_if_offline()
   testthat::skip_on_cran()
   testthat::skip_on_ci()
