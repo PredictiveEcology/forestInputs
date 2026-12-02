@@ -163,3 +163,86 @@ test_that("from 1985, NFDB and NBAC agreeing count where no Landsat record saw a
 test_that("prescribed burns are recognised in NFDB and NBAC spellings", {
   expect_identical(.isPrescribed(c("yes", "true", NA, "", "no")), c(TRUE, TRUE, FALSE, FALSE, FALSE))
 })
+
+## Regional settings (Turner 2026, southern interior BC): polygonsBefore, prescribed, harvest, unknownYear, withType
+
+test_that("polygonsBefore: before it an NFDB polygon counts without Pre-CanLaD; from it Pre-CanLaD alone", {
+  args <- list(latestYear = 2020L, earliestYear = 1940L, nfdb = list(`1945` = 3L, `1960` = 1L),
+               preCanladFire = list(`1965` = 2L))
+  y <- lastDisturbanceYear(3, 2020L, do.call(disturbancesByYear, args))
+  expect_identical(y, c(1960L, 1965L, 1945L))                   # default 1972: NFDB counts before 1972
+  y <- lastDisturbanceYear(3, 2020L, do.call(disturbancesByYear, c(args, polygonsBefore = 1950L)))
+  expect_identical(y, c(NA, 1965L, 1945L))                      # 1960 NFDB alone no longer counts; 1945 does
+  expect_identical(do.call(disturbancesByYear, c(args, polygonsBefore = 1972L)), do.call(disturbancesByYear, args))
+})
+
+test_that("prescribed burns are dropped unless prescribed = TRUE", {
+  d <- data.frame(YEAR = c(1940, 1990, 1990), PRESCRIBED = c(NA, "PB", ""))
+  expect_identical(.keepFires(d, 1950), c(FALSE, FALSE, TRUE))
+  expect_identical(.keepFires(d, 1950, prescribed = TRUE), c(FALSE, TRUE, TRUE))
+  expect_identical(.keepFires(d[, "YEAR", drop = FALSE], 1950), c(FALSE, TRUE, TRUE))
+})
+
+## the CanLaD fixture of "counts a pixel when enough of its CanLaD cells are disturbed": pixel 1 50% fire in
+## 1990, pixel 2 25% fire, pixel 4 all harvest in 1995
+canladFixture <- function(td) {
+  rtm <- terra::rast(nrows = 2, ncols = 2, xmin = 0, xmax = 480, ymin = 0, ymax = 480, crs = "EPSG:3978", vals = 1)
+  fine <- terra::rast(terra::ext(rtm), resolution = 30, crs = terra::crs(rtm))
+  v <- matrix(0L, 16, 16); v[1:8, 1:4] <- 1L; v[1:8, 9:10] <- 1L
+  for (y in 1985:1996) {
+    vy <- if (y == 1990L) v else matrix(0L, 16, 16)
+    if (y == 1995L) vy[9:16, 9:16] <- 2L
+    terra::writeRaster(terra::rast(fine, vals = as.vector(t(vy))), file.path(td, sprintf("canlad_%d.tif", y)))
+  }
+  list(rtm = rtm, fine = fine,
+       run = function(...) prepInputsDisturbanceYear(rtm, latestYear = 1995L, destinationPath = td, nfdbURL = NULL,
+                                                     nbacURL = NULL, canladURL = NULL, canladFile = "canlad_%d.tif",
+                                                     sources = "CanLaD", ...))
+}
+vals <- function(r) as.integer(terra::values(r, mat = FALSE))
+
+test_that("harvest picks the Landsat harvest records, or a harvest layer replaces them", {
+  fx <- canladFixture(withr::local_tempdir())
+  expect_identical(vals(fx$run()), c(1990L, NA, NA, 1995L))
+  expect_identical(vals(fx$run(harvest = "CanLaD")), c(1990L, NA, NA, 1995L))
+  expect_identical(vals(fx$run(harvest = character(0))), c(1990L, NA, NA, NA))
+  expect_error(fx$run(harvest = "cutblocks"), "harvest must be")
+  ## cutblock polygons: one over pixel 3 (bottom left) cut in 1993, one over pixel 1 cut in 1980 (before its fire),
+  ## one cut after latestYear
+  cb <- terra::vect(c("POLYGON ((0 0, 240 0, 240 240, 0 240, 0 0))", "POLYGON ((0 240, 240 240, 240 480, 0 480, 0 240))",
+                      "POLYGON ((240 240, 480 240, 480 480, 240 480, 240 240))"), crs = "EPSG:3978")
+  cb$HARVEST_YEAR <- c(1993L, 1980L, 2010L)
+  expect_identical(vals(fx$run(harvest = cb)), c(1990L, NA, 1993L, NA))
+  names(cb)[1] <- "YR"
+  expect_identical(vals(fx$run(harvest = cb, harvestField = "YR")), c(1990L, NA, 1993L, NA))
+  expect_error(fx$run(harvest = cb), "no field")
+  ## a raster of harvest years at 30 m: all of pixel 2 cut in 1992, a quarter of pixel 3 in 1994
+  hy <- matrix(NA_integer_, 16, 16); hy[1:8, 9:16] <- 1992L; hy[9:16, 1:2] <- 1994L
+  expect_identical(vals(fx$run(harvest = terra::rast(fx$fine, vals = as.vector(t(hy))))), c(1990L, 1992L, NA, NA))
+})
+
+test_that("withType adds the type of the last disturbance: 1 fire, 2 harvest", {
+  fx <- canladFixture(withr::local_tempdir())
+  r <- fx$run(withType = TRUE)
+  expect_identical(names(r), c("year", "type"))
+  expect_identical(vals(r$year), c(1990L, NA, NA, 1995L))
+  expect_identical(vals(r$type), c(1L, NA, NA, 2L))
+  expect_identical(vals(fx$run()), vals(r$year))
+  ## fire wins when a pixel was burned and cut in its last year; an earlier harvest does not set the type
+  byYr <- disturbancesByYear(2020L, canladFire = list(`2000` = 1:2), canladHarvest = list(`2000` = 2L, `1990` = 1L),
+                             sources = "CanLaD", withType = TRUE)
+  expect_identical(attr(byYr, "type"), list(fire = list(`2000` = 1:2), harvest = list(`1990` = 1L, `2000` = 2L)))
+  expect_null(attr(disturbancesByYear(2020L, canladFire = list(`2000` = 1:2), sources = "CanLaD"), "type"))
+})
+
+test_that("unknownYear sets the year of Pre-CanLaD's unknown-year (999) disturbances", {
+  td <- withr::local_tempdir()
+  rtm <- terra::rast(nrows = 1, ncols = 1, xmin = 0, xmax = 240, ymin = 0, ymax = 240, crs = "EPSG:3978", vals = 1)
+  fine <- terra::rast(terra::ext(rtm), resolution = 30, crs = terra::crs(rtm))
+  terra::writeRaster(terra::rast(fine, vals = 999L), file.path(td, "pre_year.tif"))
+  terra::writeRaster(terra::rast(fine, vals = 2L), file.path(td, "pre_type.tif"))
+  run <- function(...) vals(prepInputsDisturbanceYear(rtm, latestYear = 2000L, destinationPath = td, sources = "PreCanLaD",
+                                                       preCanladURL = NULL, preCanladFiles = c(year = "pre_year.tif", type = "pre_type.tif"), ...))
+  expect_identical(run(), 1955L)
+  expect_identical(run(unknownYear = 1962L), 1962L)
+})

@@ -1,3 +1,12 @@
+# forestInputs (development version)
+
+* `prepInputsDisturbanceYear()` takes regional settings, each defaulting to the current rule, so results do not
+  change unless they are set (from Julie Turner's test in the southern interior BC mountains):
+  `polygonsBefore` (before it an NFDB polygon counts without Pre-CanLaD; `1950` counts Pre-CanLaD alone),
+  `prescribed` (keep prescribed burns), `harvest` (which Landsat records give harvest, or a layer of harvest
+  years such as BC cutblocks that replaces them), `unknownYear` (Pre-CanLaD's year 999) and `withType` (a
+  second layer, the type of the last disturbance: 1 fire, 2 harvest). A 30 m `rasterToMatch` gives 30 m output.
+
 # forestInputs 0.0.1
 
 * First version. Moved from LandR 1.2.0.9069, unchanged unless noted: `prepInputsDisturbanceYear()`,
