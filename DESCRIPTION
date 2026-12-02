@@ -1,0 +1,45 @@
+Package: forestInputs
+Type: Package
+Title: Canadian Forest Landscape Inputs: Disturbance History and Stand Age
+Description: Builds landscape inputs for Canadian forest models from national
+    data, with few dependencies. Version 0.0.1 holds the stand age tools moved
+    from 'LandR': the year of the last disturbance that resets stand age, from
+    fire perimeter polygons (NFDB, NBAC) and Landsat disturbance maps (CanLaD,
+    Pre-CanLaD, NTEMS), and stand age maps (SCANFI, kNN) corrected for those
+    disturbances.
+URL: https://github.com/PredictiveEcology/forestInputs
+BugReports: https://github.com/PredictiveEcology/forestInputs/issues
+Version: 0.0.1
+Authors@R: c(
+    person("Eliot J B", "McIntire", email = "eliot.mcintire@nrcan-rncan.gc.ca",
+           role = c("aut", "cre"), comment = c(ORCID = "0000-0002-6914-8316")),
+    person("Alex M", "Chubaty", email = "achubaty@for-cast.ca",
+           role = c("aut"), comment = c(ORCID = "0000-0001-7146-8135")),
+    person("Ceres", "Barros", email = "ceres.barros@ubc.ca",
+           role = c("aut"), comment = c(ORCID = "0000-0003-4036-977X")),
+    person("Ian M S", "Eddy", email = "ian.eddy@nrcan-rncan.gc.ca",
+           role = c("aut"), comment = c(ORCID = "0000-0001-7397-2116")),
+    person(paste("His Majesty the King in Right of Canada,",
+                 "as represented by the Minister of Natural Resources Canada"),
+           role = "cph")
+    )
+Depends:
+    R (>= 4.3)
+Imports:
+    data.table,
+    methods,
+    reproducible (>= 3.2.1.9075),
+    stats,
+    terra,
+    utils
+Suggests:
+    httr2,
+    testthat (>= 3.0.0),
+    withr
+Remotes:
+    PredictiveEcology/reproducible@development
+Config/testthat/edition: 3
+Encoding: UTF-8
+License: GPL-3
+Roxygen: list(markdown = TRUE)
+Config/roxygen2/version: 8.1.0

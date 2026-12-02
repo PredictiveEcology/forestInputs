@@ -1,0 +1,48 @@
+#' The national inputs this package downloads
+#'
+#' One row per input: the fire polygons, Landsat disturbance maps and stand age maps that the
+#' functions here read by default, with where each comes from. The columns follow the inputs
+#' table of hsaCEtool (`name`, `title`, `theme`, `url`, `path`, `target_file`, `archive`,
+#' `access`, `provider`, `terms`, `notes`), plus `year` (the year or years a row covers) and
+#' `mirror` (a public copy of `url`, used when `url` cannot be reached). A `%d` in `url` and
+#' `target_file` stands for the year, for inputs with one file per year.
+#'
+#' The function defaults read their URLs from this table, so a moved file is fixed here once.
+#' The table is `system.file("extdata", "inputs.csv", package = "forestInputs")`.
+#'
+#' @param name `NULL` for all rows, or the names of the rows to return.
+#'
+#' @return a `data.table`, one row per input, every column character, blank cells `NA`.
+#'
+#' @export
+#' @examples
+#' inputsTable()[, c("name", "year", "url")]
+#' inputsTable("scanfi_age_v2")
+inputsTable <- function(name = NULL) {
+  tab <- data.table::fread(system.file("extdata", "inputs.csv", package = "forestInputs"),
+                           colClasses = "character", na.strings = "")
+  if (!is.null(name)) {
+    bad <- setdiff(name, tab$name)
+    if (length(bad)) {
+      stop("Not in the inputs table: ", paste(bad, collapse = ", "), call. = FALSE)
+    }
+    keep <- tab$name %in% name
+    tab <- tab[keep]
+  }
+  tab
+}
+
+## One field of one row of the inputs table: the row `name`, and `year` when the name has a row
+## per year. Errors unless exactly one row matches.
+.input <- function(name, field = "url", year = NULL) {
+  tab <- inputsTable(name)
+  if (!is.null(year)) {
+    keep <- tab$year %in% as.character(year)
+    tab <- tab[keep]
+  }
+  if (nrow(tab) != 1L) {
+    stop("The inputs table has ", nrow(tab), " rows for \"", name, "\"",
+         if (!is.null(year)) paste0(" in ", year), call. = FALSE)
+  }
+  tab[[field]]
+}
