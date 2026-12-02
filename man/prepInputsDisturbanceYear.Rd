@@ -30,7 +30,13 @@ prepInputsDisturbanceYear(
     harvest = sub("\\\\.tif$", "", .input("ntems_harvest", "target_file"))),
   polygonAgreement = TRUE,
   minFraction = 0.5,
-  byYear = FALSE
+  byYear = FALSE,
+  polygonsBefore = agreeFrom,
+  prescribed = FALSE,
+  harvest = NULL,
+  harvestField = "HARVEST_YEAR",
+  unknownYear = 1955L,
+  withType = FALSE
 )
 
 disturbancesByYear(
@@ -47,7 +53,10 @@ disturbancesByYear(
   polygonAgreement = TRUE,
   canladStart = 1985L,
   agreeFrom = 1972L,
-  earliestYear = 1950L
+  earliestYear = 1950L,
+  harvest = list(),
+  polygonsBefore = agreeFrom,
+  withType = FALSE
 )
 
 lastDisturbanceYear(n, latestYear, byYear)
@@ -97,14 +106,33 @@ with \code{sources = c("NFDB", "NBAC", "CanLaD")} gives the rule of LandR 1.2.0.
 
 \item{byYear}{for \code{lastDisturbanceYear()}: a list named by year of pixels.}
 
+\item{polygonsBefore}{before this year an NFDB polygon counts even where Pre-CanLaD sees no disturbance.
+\code{1950} (or \code{earliestYear}) counts Pre-CanLaD alone from 1950.}
+
+\item{prescribed}{keep prescribed burns in NFDB and NBAC (\code{FALSE}: drop them).}
+
+\item{harvest}{where harvest comes from: \code{NULL} (all of \code{"CanLaD"}, \code{"NTEMS"} and \code{"PreCanLaD"} that are in
+\code{sources}), any of those three (\code{character(0)} for none), or a layer of harvest years that replaces them:
+polygons (\code{SpatVector} or \code{sf}, e.g. BC's consolidated cutblocks) with the year in \code{harvestField}, or a
+\code{SpatRaster} of harvest years.}
+
+\item{harvestField}{the year field of \code{harvest} polygons.}
+
+\item{unknownYear}{the year given to Pre-CanLaD disturbances of unknown year (999); its readme says 1955.}
+
+\item{withType}{\code{TRUE} also returns the type of the last disturbance: a second layer, \code{type}, 1 fire and 2
+harvest (fire when both happened in that year).}
+
 \item{nfdb, nbac, canladFire, canladHarvest, ntemsFire, ntemsHarvest, preCanladFire, preCanladHarvest}{see the
-description of \code{disturbancesByYear()}.}
+description of \code{disturbancesByYear()}. \code{harvest} (here) is a list named by year of pixels from a harvest
+layer, which count as they are. With \code{withType = TRUE} the result has an attribute \code{type}, a list of two
+such lists, \code{fire} and \code{harvest}.}
 
 \item{n}{number of pixels.}
 }
 \value{
 A \code{SpatRaster} on \code{rasterToMatch} of the year of each pixel's last stand-replacing disturbance at
-or before \code{latestYear}, \code{NA} where there was none. With \code{byYear = TRUE}, a list named by year of the
+or before \code{latestYear}, \code{NA} where there was none; with \code{withType = TRUE}, two layers, \code{year} and \code{type}. With \code{byYear = TRUE}, a list named by year of the
 disturbed pixels (cell numbers of \code{rasterToMatch}), as \code{\link[=disturbancesByYear]{disturbancesByYear()}} gives.
 }
 \description{
@@ -135,15 +163,31 @@ v2), the same way: at least \code{minFraction} of the pixel's cells are fire (\c
 alone do not count: 3-10 years after a 1972-1984 fire that NFDB and NBAC both mapped but Pre-CanLaD did
 not, SCANFI biomass was 38 t/ha, against 17 t/ha where Pre-CanLaD agreed (58 t/ha in unburned forest).
 Pre-CanLaD keeps one disturbance per cell, the last before 1985;
-\item before \code{agreeFrom}: Pre-CanLaD or an NFDB polygon. No record does well here (against provincial inventory
-stand origins of 1950-1971, every rule found 14\% or fewer), so both are used.
+\item before \code{polygonsBefore} (default \code{agreeFrom}, 1972): Pre-CanLaD or an NFDB polygon. No record does well
+here (against provincial inventory stand origins of 1950-1971, every rule found 14\% or fewer), so both are
+used. In the southern interior BC mountains, 1950-1971 NFDB outlines that Pre-CanLaD does not see were
+mostly older forest by VRI age (41\% fitted the fire, against 81\% where Pre-CanLaD saw it), so a region
+can count Pre-CanLaD alone from 1950 with \code{polygonsBefore = 1950}; polygons before it still count.
 }
 
 Without \code{"PreCanLaD"}, the polygons decide before \code{canladStart}: before \code{agreeFrom} (1972) an NFDB
 polygon, then NFDB and NBAC polygons of the same year (or the one polygon source given). Without
 \code{"CanLaD"} and \code{"NTEMS"}, the polygons decide from \code{canladStart} the same way.
 
-Prescribed burns are not stand-replacing and are dropped from NFDB and NBAC.
+Prescribed burns are dropped from NFDB and NBAC unless \code{prescribed = TRUE}. Kept, they count where the
+rule counts any polygon: from \code{canladStart} only where a Landsat record sees the fire (or, with
+\code{polygonAgreement}, where both polygon sets map it).
+
+Harvest comes from the Landsat records in \code{harvest} (default all of CanLaD, NTEMS and Pre-CanLaD that are
+in \code{sources}), or from a layer of harvest years such as provincial cutblocks, which then replaces them
+and counts as it is.
+
+Regions differ. The rule tested in the southern interior BC mountains (Turner, 2026, for the caribou
+cumulative effects tool) is \verb{sources = "all", polygonAgreement = FALSE, polygonsBefore = 1950, prescribed = TRUE}, with BC cutblocks as \code{harvest}: there NFDB and NBAC share BC's own perimeters, and fire
+only the two polygon sets map was 75\% unburned or low severity.
+
+For 30 m output, as a finer step before coarsening, pass a 30 m \code{rasterToMatch}; \code{minFraction} then
+has no effect for the 30 m records.
 }
 \section{Functions}{
 \itemize{
