@@ -34,11 +34,17 @@ Imports:
     utils
 Suggests:
     curl,
+    hsaCEtool,
     httr2,
+    LandR,
+    nanoparquet,
+    sf,
     testthat (>= 3.0.0),
     withr
 Remotes:
-    PredictiveEcology/reproducible@development
+    PredictiveEcology/reproducible@development,
+    JWTurn/hsaCEtool,
+    PredictiveEcology/LandR@development
 Config/testthat/edition: 3
 Encoding: UTF-8
 License: GPL-3

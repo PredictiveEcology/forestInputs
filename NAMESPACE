@@ -8,6 +8,14 @@ export(prepInputsFireYear)
 export(prepInputsStandAgeMap)
 export(replaceAgeInFires)
 export(scanfiUrlRemap)
+export(strategyTable)
+export(validateStandInputs)
+export(validationEvents)
+export(validationHoldout)
+export(validationInventory)
+export(validationPlots)
+export(validationRecords)
+export(validationStale)
 importFrom(data.table,
   ":=",
   .N,

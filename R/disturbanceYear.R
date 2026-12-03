@@ -125,16 +125,7 @@ prepInputsDisturbanceYear <- function(
   sources <- .disturbanceSources(sources)
   polyYears <- function(url, src) {
     if (is.null(url) || !src %in% sources) return(list())
-    fires <- .readFirePolys(url = url, destinationPath = destinationPath, rasterToMatch = rasterToMatch,
-                            latestYear = latestYear, urlPre1972 = .nfdbPre1972URL(url, earliestYear))$fires
-    d <- as.data.frame(fires)
-    keep <- .keepFires(d, earliestYear, prescribed)
-    fires <- fires[which(keep), ]
-    if (!identical(terra::crs(fires), terra::crs(rasterToMatch))) fires <- terra::project(fires, rasterToMatch)
-    yrs <- sort(unique(as.integer(fires$YEAR)))
-    stats::setNames(lapply(yrs, function(y)
-      which(!is.na(terra::values(terra::rasterize(fires[fires$YEAR == y, ], rasterToMatch, field = 1),
-                                 mat = FALSE)))), yrs)
+    .polygonYears(url, destinationPath, rasterToMatch, latestYear, earliestYear, prescribed)
   }
   ## pixels with at least minFraction of their fine cells TRUE in a logical raster
   frac <- function(x) {
@@ -340,14 +331,35 @@ lastDisturbanceYear <- function(n, latestYear, byYear) {
 ## count is the area ratio, so undisturbed and NA cells count as undisturbed.
 .yearFractions <- function(year, w, r, rasterToMatch, minFraction) {
   if (!length(w)) return(list())
+  d <- .cellShares(year, w, r, rasterToMatch)[frac >= minFraction]
+  data.table::setorderv(d, c("year", "pix"))
+  lapply(split(d$pix, d$year), as.integer)
+}
+
+## The share of each pixel of rasterToMatch disturbed each year: a data.table of pix, year and frac (the
+## pixel's disturbed cells of r over its cell count), for the disturbed cells w of r and their years.
+.cellShares <- function(year, w, r, rasterToMatch) {
   xy <- terra::xyFromCell(r, w)
   if (!terra::same.crs(r, rasterToMatch))
     xy <- terra::project(xy, from = terra::crs(r), to = terra::crs(rasterToMatch))
   perPix <- prod(terra::res(rasterToMatch)) / prod(terra::res(r))
   d <- data.table::data.table(pix = as.integer(terra::cellFromXY(rasterToMatch, xy)), year = as.integer(year))
-  d <- d[!is.na(pix), .(n = .N), by = c("pix", "year")][n / perPix >= minFraction]
-  data.table::setorderv(d, c("year", "pix"))
-  lapply(split(d$pix, d$year), as.integer)
+  d[!is.na(pix), .(frac = .N / perPix), by = c("pix", "year")]
+}
+
+## NFDB or NBAC polygons at url (prescribed burns dropped unless prescribed), as a list named by year of the
+## pixels of rasterToMatch whose centre a polygon of that year covers, earliestYear to latestYear.
+.polygonYears <- function(url, destinationPath, rasterToMatch, latestYear, earliestYear, prescribed = FALSE) {
+  fires <- .readFirePolys(url = url, destinationPath = destinationPath, rasterToMatch = rasterToMatch,
+                          latestYear = latestYear, urlPre1972 = .nfdbPre1972URL(url, earliestYear))$fires
+  d <- as.data.frame(fires)
+  keep <- .keepFires(d, earliestYear, prescribed)
+  fires <- fires[which(keep), ]
+  if (!identical(terra::crs(fires), terra::crs(rasterToMatch))) fires <- terra::project(fires, rasterToMatch)
+  yrs <- sort(unique(as.integer(fires$YEAR)))
+  stats::setNames(lapply(yrs, function(y)
+    which(!is.na(terra::values(terra::rasterize(fires[fires$YEAR == y, ], rasterToMatch, field = 1),
+                               mat = FALSE)))), yrs)
 }
 
 ## A harvest layer given to prepInputsDisturbanceYear(harvest = ): the pixels of rasterToMatch harvested each
