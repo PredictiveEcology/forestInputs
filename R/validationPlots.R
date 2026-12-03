@@ -343,7 +343,8 @@ validationPlots <- function(templateRaster, outputPath, zones, plotsPath, scanfi
   sc <- if (file.exists(cacheF)) data.table::fread(cacheF) else data.table::data.table(SITE_IDENTIFIER = integer())
   need <- vis[!SITE_IDENTIFIER %in% sc$SITE_IDENTIFIER]
   if (nrow(need)) {
-    .gdalNet()
+    old <- .gdalNet()
+    on.exit(.gdalRestore(old), add = TRUE)
     url <- function(s) paste0("/vsicurl/", sprintf(.input("scanfi_species_v2"), s))
     r0 <- terra::rast(url(scodes$code[1]))
     p <- terra::project(terra::vect(need, geom = c("X", "Y"), crs = "EPSG:3005"), terra::crs(r0))

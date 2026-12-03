@@ -161,3 +161,14 @@ test_that("the species crosswalk is LandR's, with the spruces lumped and unknown
   expect_identical(xw[source == "BC" & code == "PL", model_species], "Pinu_con")
   expect_identical(xw[source == "SCANFI" & code == "prcB_other", model_species], "Unk")
 })
+
+test_that("the network GDAL settings are undone, so local rasters keep their categories", {
+  td <- withr::local_tempdir()
+  r <- terra::rast(nrows = 2, ncols = 2, vals = 1:4)
+  levels(r) <- data.frame(ID = 1:4, label = c("a", "b", "c", "d"))
+  f <- file.path(td, "cats.tif"); terra::writeRaster(r, f)
+  old <- forestInputs:::.gdalNet()
+  forestInputs:::.gdalRestore(old)
+  expect_true(terra::is.factor(terra::rast(f)))
+  expect_identical(forestInputs:::.labelsAt(f, terra::rast(f), 1:4), c("a", "b", "c", "d"))
+})

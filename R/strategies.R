@@ -39,7 +39,7 @@ strategyTable <- function(results) {
   if (any(priv)) stop("private (CASFRI) results cannot go in the strategy table")
   ev <- data.table::rbindlist(lapply(results, .evidence), fill = TRUE)
   if (!nrow(ev)) return(ev)
-  wm <- function(x, w) if (sum(w) > 0) sum(x * w) / sum(w) else NA_real_
+  wm <- function(x, w) { k <- w > 0 & !is.na(x); if (any(k)) sum(x[k] * w[k]) / sum(w[k]) else NA_real_ }
   agg <- ev[, list(score = wm(score, n), diff = wm(diff, n), lo = suppressWarnings(min(lo, na.rm = TRUE)),
                    hi = suppressWarnings(max(hi, na.rm = TRUE)), n = sum(n), ELF = paste(sort(unique(ELF)), collapse = ";"),
                    inputs = paste(sort(unique(unlist(strsplit(inputs, ";", fixed = TRUE)))), collapse = ";"),
@@ -160,9 +160,9 @@ validationStale <- function(strategies) {
   e <- e[, list(ELF = unlist(strsplit(ELF, ";", fixed = TRUE))), by = entry]
   e <- unique(e)
   if (!nrow(e)) return(data.table::data.table(ELF = character(), input = character(), reason = character(), redo = character()))
-  p <- data.table::as.data.table(do.call(rbind, strsplit(e$entry, "|", fixed = TRUE)))
-  data.table::setnames(p, c("step", "name", "year", "url", "remoteModified", "localModified")[seq_len(ncol(p))])
-  p[p == "NA"] <- NA
+  p <- data.table::as.data.table(data.table::tstrsplit(e$entry, "|", fixed = TRUE, fill = NA, keep = 1:6))
+  data.table::setnames(p, c("step", "name", "year", "url", "remoteModified", "localModified"))
+  for (k in names(p)) p[p[[k]] %in% c("NA", ""), (k) := NA]
   ent <- cbind(e, p)
   u <- unique(ent[, list(step, name, year, url, remoteModified, localModified)])
   tab <- inputsTable()
@@ -174,8 +174,9 @@ validationStale <- function(strategies) {
     else if (!is.na(rm) && !is.na(now$lastModified) && !identical(rm, now$lastModified))
       why <- c(why, paste0("changed since the run (", rm, " then, ", now$lastModified, " now)"))
     if (!is.na(rm) && !is.na(lm)) {
-      tr <- as.POSIXct(rm, format = "%a, %d %b %Y %H:%M:%S", tz = "GMT")
-      if (!is.na(tr) && as.POSIXct(lm, tz = "UTC") < tr) why <- c(why, "the run used a local copy older than the published file")
+      tr <- as.POSIXct(rm, format = "%a, %d %b %Y %H:%M:%S", tz = "UTC")
+      tl <- as.POSIXct(lm, format = "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
+      if (!is.na(tr) && !is.na(tl) && tl < tr) why <- c(why, "the run used a local copy older than the published file")
     }
     cur <- tab[tab$name == name & (is.na(tab$year) | tab$year == year | grepl("%", tab$url))]
     if (nrow(cur) && !any(vapply(seq_len(nrow(cur)), function(k) {

@@ -150,18 +150,25 @@ validateStandInputs <- function(elf, templateRaster, zones, outputPath, destinat
   if (is.data.frame(lv) && nrow(lv)) as.character(lv[[2]][match(v, lv[[1]])]) else as.character(v)
 }
 
+## GDAL settings for reading rasters over the network; returns the previous values for .gdalRestore(). They
+## are global to the R session, and GDAL_DISABLE_READDIR_ON_OPEN also stops local rasters' .aux.xml (their
+## categories) being read, so callers restore them when done.
 .gdalNet <- function() {
-  terra::setGDALconfig("GDAL_HTTP_MAX_RETRY", "5")
-  terra::setGDALconfig("GDAL_HTTP_MULTIRANGE", "YES")
-  terra::setGDALconfig("CPL_VSIL_CURL_CHUNK_SIZE", "4194304")
-  terra::setGDALconfig("GDAL_DISABLE_READDIR_ON_OPEN", "EMPTY_DIR")
+  set <- c(GDAL_HTTP_MAX_RETRY = "5", GDAL_HTTP_MULTIRANGE = "YES", CPL_VSIL_CURL_CHUNK_SIZE = "4194304",
+           GDAL_DISABLE_READDIR_ON_OPEN = "EMPTY_DIR")
+  old <- stats::setNames(vapply(names(set), function(k) {
+    v <- terra::getGDALconfig(k); if (length(v) && nzchar(v)) v else "" }, ""), names(set))
+  for (k in names(set)) terra::setGDALconfig(k, set[[k]])
+  invisible(old)
 }
+.gdalRestore <- function(old) for (k in names(old)) terra::setGDALconfig(k, old[[k]])
 
 ## The template's window of a remote raster, on the remote raster's own grid (as gdal_translate -projwin),
 ## written to out. A failed read leaves no file; four tries.
 .cropRemote <- function(url, tmpl, out, tries = 4L) {
   if (file.exists(out)) return(out)
-  .gdalNet()
+  old <- .gdalNet()
+  on.exit(.gdalRestore(old), add = TRUE)
   part <- paste0(out, ".part.tif")
   for (k in seq_len(tries)) {
     ok <- tryCatch({
@@ -235,7 +242,7 @@ validateStandInputs <- function(elf, templateRaster, zones, outputPath, destinat
       if (!is.null(local[[nm]]) && is.character(local[[nm]])) {
         cand <- c(local[[nm]], file.path(local[[nm]], c(tab$archive[k], basename(u), tab$target_file[k])))
         cand <- cand[!is.na(cand) & file.exists(cand) & !dir.exists(cand)]
-        if (length(cand)) lf <- format(file.info(cand[1])$mtime, "%Y-%m-%d %H:%M:%S %Z")
+        if (length(cand)) lf <- format(file.info(cand[1])$mtime, "%Y-%m-%dT%H:%M:%SZ", tz = "UTC")
       }
       rv <- .remoteVersion(u)
       data.table::data.table(step = step, name = nm, year = tab$year[k], url = u, status = rv$status,
