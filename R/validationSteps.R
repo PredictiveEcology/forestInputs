@@ -208,20 +208,23 @@ validationEvents <- function(templateRaster, outputPath, destinationPath, nfdbUR
 #'   (`final`, VRI events off, SCANFI base), with 95% intervals from 200 bootstrap resamples of blocks.
 #'   `bases` adds base ages with holes, filled with SCANFI (e.g. `list(C = <CASFRI origin raster>)`, from
 #'   [validationCasfriGrid()]); `writePath` is where the tables go (a private folder for CASFRI).
+#'   `heightFile` is the 30 m height raster scored (first layer; default NTEMS 2022 in `outputPath`), e.g.
+#'   BC lidar from [prepInputsLidarBC()] with `latestYear` the year it was flown.
 #' @export
 validationHoldout <- function(templateRaster, outputPath, zones, provinces = NULL, scanfiAge2020,
                               latestYear = 2022L, fs = c(0.25, 0.5, 0.75), nBoot = 200L, bases = list(),
-                              writePath = outputPath) {
+                              writePath = outputPath, heightFile = file.path(outputPath, "ntems_height.tif")) {
   tmpl <- .asRast(templateRaster)
   fo <- .forest(tmpl)
   E <- basename(outputPath)
+  .mkdir(writePath)
   ev <- readRDS(file.path(outputPath, "events.rds"))
   agg8 <- function(r) {
     stopifnot(terra::nrow(r) == 8L * terra::nrow(tmpl), terra::ncol(r) == 8L * terra::ncol(tmpl))
     terra::values(terra::aggregate(r, 8L, mean, na.rm = TRUE), mat = FALSE)[fo]
   }
   Y <- as.integer(latestYear)
-  height <- agg8(terra::rast(file.path(outputPath, "ntems_height.tif")))
+  height <- agg8(terra::rast(heightFile)[[1]])
   scanfiAge <- agg8(terra::crop(.asRast(scanfiAge2020), tmpl, snap = "near")) + (Y - 2020L)
   zone <- .labelsAt(zones, tmpl, fo); zone[is.na(zone)] <- "none"
   prov <- if (is.null(provinces)) rep("all", length(fo)) else .labelsAt(provinces, tmpl, fo)

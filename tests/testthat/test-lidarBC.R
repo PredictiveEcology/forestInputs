@@ -1,0 +1,32 @@
+test_that(".lidarBCGrid reads one metric inside each tile zip and averages it onto the grid", {
+  skip_if_not_installed("terra")
+  d <- withr::local_tempdir()
+  ## one tile: a 20 m metrics stack of 2 x 4 cells (chm_avg, chm_p95) and a 1 m model to be ignored
+  csm <- terra::rast(nrows = 2, ncols = 4, xmin = 0, xmax = 80, ymin = 0, ymax = 40, crs = "EPSG:3153", nlyrs = 2)
+  terra::values(csm) <- cbind(1:8, c(10, 20, 30, 40, 50, 60, 70, 80))
+  names(csm) <- c("chm_avg", "chm_p95")
+  terra::writeRaster(csm, file.path(d, "t1_csm_1.tif"))
+  terra::writeRaster(csm[[1]], file.path(d, "t1_bem_chm_1.tif"))
+  z <- file.path(d, "t1.zip")
+  withr::with_dir(d, utils::zip(z, c("t1_csm_1.tif", "t1_bem_chm_1.tif"), flags = "-q"))
+  tiles <- terra::as.polygons(terra::ext(csm), crs = "EPSG:3153")
+  rtm <- terra::rast(nrows = 1, ncols = 2, xmin = 0, xmax = 80, ymin = 0, ymax = 40, crs = "EPSG:3153")
+  out <- forestInputs:::.lidarBCGrid(z, 2024L, tiles, rtm, "chm_p95")
+  expect_named(out, c("height", "year"))
+  expect_equal(terra::values(out[["height"]], mat = FALSE), c(mean(c(10, 20, 50, 60)), mean(c(30, 40, 70, 80))))
+  expect_equal(terra::values(out[["year"]], mat = FALSE), c(2024, 2024))
+  expect_error(forestInputs:::.lidarBCGrid(z, 2024L, tiles, rtm, "chm_p99"), "no band")
+})
+
+test_that(".lidarBCGrid reads tile zips given with a \"~\" path", {
+  skip_if_not_installed("terra")
+  d <- withr::local_tempdir()
+  withr::local_envvar(HOME = d)
+  csm <- terra::rast(nrows = 1, ncols = 1, xmin = 0, xmax = 20, ymin = 0, ymax = 20, crs = "EPSG:3153", vals = 5)
+  names(csm) <- "chm_p95"
+  terra::writeRaster(csm, file.path(d, "t1_csm_1.tif"))
+  withr::with_dir(d, utils::zip("t1.zip", "t1_csm_1.tif", flags = "-q"))
+  tiles <- terra::as.polygons(terra::ext(csm), crs = "EPSG:3153")
+  out <- forestInputs:::.lidarBCGrid("~/t1.zip", 2024L, tiles, csm, "chm_p95")
+  expect_equal(terra::values(out[["height"]], mat = FALSE), 5)
+})

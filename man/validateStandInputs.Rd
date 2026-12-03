@@ -17,7 +17,8 @@ validateStandInputs(
   zones,
   outputPath,
   destinationPath,
-  steps = c("records", "events", "holdout", "plots", "inventory", "inventoryHoldout"),
+  steps = c("records", "events", "holdout", "plots", "inventory", "inventoryHoldout",
+    "lidarHoldout"),
   provinces = NULL,
   ecozone = sub("\\\\..*$", "", elf),
   ntemsPath = destinationPath,
@@ -25,6 +26,7 @@ validateStandInputs(
   plotsPath = NULL,
   casfriFile = NULL,
   privatePath = NULL,
+  lidarPath = NULL,
   redo = FALSE
 )
 
@@ -83,7 +85,8 @@ validationHoldout(
   fs = c(0.25, 0.5, 0.75),
   nBoot = 200L,
   bases = list(),
-  writePath = outputPath
+  writePath = outputPath,
+  heightFile = file.path(outputPath, "ntems_height.tif")
 )
 }
 \arguments{
@@ -118,6 +121,9 @@ the units of the national scheme; \code{NULL}: the whole ELF is one unit.}
 \item{casfriFile}{the private CASFRI flat GeoPackage; \code{NULL} to skip the inventory step.}
 
 \item{privatePath}{where CASFRI results go (never under \code{outputPath}).}
+
+\item{lidarPath}{where BC's lidar tile index and tiles are found or downloaded; \code{NULL} to skip the
+lidar step.}
 
 \item{redo}{rerun the steps even when their outputs are up to date.}
 
@@ -165,6 +171,9 @@ The steps:
 \item \code{inventory}: \code{\link[=validationInventory]{validationInventory()}} (CASFRI; private)
 \item \code{inventoryHoldout}: \code{\link[=validationCasfriGrid]{validationCasfriGrid()}} then \code{\link[=validationHoldout]{validationHoldout()}} with CASFRI as base age \code{C}
 (CASFRI where it has a stand origin, SCANFI in its holes; private)
+\item \code{lidarHoldout}: \code{\link[=prepInputsLidarBC]{prepInputsLidarBC()}} then \code{\link[=validationHoldout]{validationHoldout()}} with BC's lidar canopy height
+(\code{lidarbc_height.tif}) in place of NTEMS height, for the year most of the lidar was flown; tables in
+\verb{outputPath/lidarbc/}. Only where \code{lidarPath} is given and lidar tiles overlap the ELF.
 }
 
 The disturbance rules come from \code{\link[=disturbancesByYear]{disturbancesByYear()}} with the settings of
@@ -237,5 +246,7 @@ province and zone), \code{holdout_provinces.csv} (national, by province) and \co
 (\code{final}, VRI events off, SCANFI base), with 95\% intervals from 200 bootstrap resamples of blocks.
 \code{bases} adds base ages with holes, filled with SCANFI (e.g. \verb{list(C = <CASFRI origin raster>)}, from
 \code{\link[=validationCasfriGrid]{validationCasfriGrid()}}); \code{writePath} is where the tables go (a private folder for CASFRI).
+\code{heightFile} is the 30 m height raster scored (first layer; default NTEMS 2022 in \code{outputPath}), e.g.
+BC lidar from \code{\link[=prepInputsLidarBC]{prepInputsLidarBC()}} with \code{latestYear} the year it was flown.
 
 }}

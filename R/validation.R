@@ -21,6 +21,9 @@
 #' * `inventory`: [validationInventory()] (CASFRI; private)
 #' * `inventoryHoldout`: [validationCasfriGrid()] then [validationHoldout()] with CASFRI as base age `C`
 #'   (CASFRI where it has a stand origin, SCANFI in its holes; private)
+#' * `lidarHoldout`: [prepInputsLidarBC()] then [validationHoldout()] with BC's lidar canopy height
+#'   (`lidarbc_height.tif`) in place of NTEMS height, for the year most of the lidar was flown; tables in
+#'   `outputPath/lidarbc/`. Only where `lidarPath` is given and lidar tiles overlap the ELF.
 #'
 #' The disturbance rules come from [disturbancesByYear()] with the settings of
 #' [prepInputsDisturbanceYear()]: `final` (the default), `noPA` (`polygonAgreement = FALSE`), `pb1950`
@@ -46,6 +49,8 @@
 #'   `NULL` to skip the plot step.
 #' @param casfriFile the private CASFRI flat GeoPackage; `NULL` to skip the inventory step.
 #' @param privatePath where CASFRI results go (never under `outputPath`).
+#' @param lidarPath where BC's lidar tile index and tiles are found or downloaded; `NULL` to skip the
+#'   lidar step.
 #' @param redo rerun the steps even when their outputs are up to date.
 #' @param canladYears the CanLaD years cropped.
 #' @param nfdbURL,nbacURL the NFDB and NBAC polygon archives.
@@ -61,10 +66,11 @@
 #'   ecozone and the result tables, for [strategyTable()]. Private CASFRI results are not in it.
 #' @export
 validateStandInputs <- function(elf, templateRaster, zones, outputPath, destinationPath,
-                                steps = c("records", "events", "holdout", "plots", "inventory", "inventoryHoldout"),
+                                steps = c("records", "events", "holdout", "plots", "inventory", "inventoryHoldout",
+                                          "lidarHoldout"),
                                 provinces = NULL, ecozone = sub("\\..*$", "", elf), ntemsPath = destinationPath,
                                 vriSource = NULL, plotsPath = NULL, casfriFile = NULL, privatePath = NULL,
-                                redo = FALSE) {
+                                lidarPath = NULL, redo = FALSE) {
   steps <- match.arg(steps, several.ok = TRUE)
   if (!identical(basename(outputPath), elf)) stop("outputPath must end in the ELF's name (", elf, ")")
   .mkdir(outputPath)
@@ -121,6 +127,23 @@ validateStandInputs <- function(elf, templateRaster, zones, outputPath, destinat
           c(g, f)
         }, doneDir = pd)
   }
+  if (!is.null(lidarPath))
+    run("lidarHoldout", list(tmplSig, info(file.path(outputPath, c("events.rds", "ntems_height.tif"))), recFiles(),
+                             reproducible::.robustDigest(zr), info(scanfi2020), .input("lidarbc_forest_index")),
+        function() {
+          g <- file.path(outputPath, "lidarbc_height.tif")
+          h <- prepInputsLidarBC(file.path(outputPath, "ntems_height.tif"), lidarPath)
+          if (is.null(h)) return(NULL)
+          terra::writeRaster(h, g, overwrite = TRUE, gdal = c("COMPRESS=DEFLATE"))
+          yrs <- terra::freq(h[["year"]])
+          Y <- as.integer(yrs$value[which.max(yrs$count)])
+          message(elf, ": lidar flown ", paste(yrs$value, collapse = ", "), "; ages for ", Y)
+          f <- validationHoldout(tmpl, outputPath, zr, provinces, scanfi2020, latestYear = Y,
+                                 heightFile = g, writePath = file.path(outputPath, "lidarbc"))
+          .writeInputsUsed(file.path(outputPath, "lidarbc"), "lidarHoldout", "lidarbc_forest_index",
+                           local = list(lidarbc_forest_index = lidarPath))
+          c(g, f, file.path(outputPath, "lidarbc", "inputs_lidarHoldout.csv"))
+        })
   res <- .collectResults(outputPath, elf, ecozone)
   saveRDS(res, file.path(outputPath, "results.rds"))
   res
