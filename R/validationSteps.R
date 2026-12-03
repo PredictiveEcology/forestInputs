@@ -206,9 +206,12 @@ validationEvents <- function(templateRaster, outputPath, destinationPath, nfdbUR
 #'   province and zone), `holdout_provinces.csv` (national, by province) and `holdout_disputed.csv`
 #'   (pixels whose prediction differs from the default). Differences are from the default
 #'   (`final`, VRI events off, SCANFI base), with 95% intervals from 200 bootstrap resamples of blocks.
+#'   `bases` adds base ages with holes, filled with SCANFI (e.g. `list(C = <CASFRI origin raster>)`, from
+#'   [validationCasfriGrid()]); `writePath` is where the tables go (a private folder for CASFRI).
 #' @export
 validationHoldout <- function(templateRaster, outputPath, zones, provinces = NULL, scanfiAge2020,
-                              latestYear = 2022L, fs = c(0.25, 0.5, 0.75), nBoot = 200L) {
+                              latestYear = 2022L, fs = c(0.25, 0.5, 0.75), nBoot = 200L, bases = list(),
+                              writePath = outputPath) {
   tmpl <- .asRast(templateRaster)
   fo <- .forest(tmpl)
   E <- basename(outputPath)
@@ -232,6 +235,12 @@ validationHoldout <- function(templateRaster, outputPath, zones, provinces = NUL
     base$V <- data.table::fifelse(is.na(vriAge), scanfiAge, vriAge)
     base$VR <- data.table::fifelse(!is.na(vriAge) & photo >= 2010, vriAge, scanfiAge)
     vev <- vri$vev[year >= 1950L & year <= Y]
+  }
+  ## more base ages with holes (e.g. CASFRI): an origin-year raster on the template grid; SCANFI in the holes
+  for (nm in names(bases)) {
+    o <- terra::values(terra::crop(.asRast(bases[[nm]])[[1]], tmpl, snap = "near"), mat = FALSE)[fo]
+    message(E, ": base ", nm, " covers ", sum(!is.na(o)), " of ", length(fo), " forest pixels")
+    base[[nm]] <- data.table::fifelse(is.na(o), scanfiAge, Y - o)
   }
   message(E, ": forest pixels ", length(fo), if (!is.null(vri)) paste0("; with VRI age ", sum(!is.na(vriAge))))
   vriOn <- if (is.null(vri)) "off" else c("off", "on")
@@ -321,10 +330,10 @@ validationHoldout <- function(templateRaster, outputPath, zones, provinces = NUL
   ps <- rnd(ps, c("rmse", "diff", "lo", "hi"))
   out <- c(scores = "holdout_scores.csv", zones = "holdout_zones.csv", provinces = "holdout_provinces.csv",
            disputed = "holdout_disputed.csv")
-  out[] <- file.path(outputPath, out)
+  out[] <- file.path(writePath, out)
   data.table::fwrite(res, out[["scores"]]); data.table::fwrite(zs, out[["zones"]])
   data.table::fwrite(ps, out[["provinces"]]); data.table::fwrite(disp, out[["disputed"]])
-  .writeInputsUsed(outputPath, "holdout", "scanfi_age_v2", years = list(scanfi_age_v2 = 2020L),
+  .writeInputsUsed(writePath, "holdout", "scanfi_age_v2", years = list(scanfi_age_v2 = 2020L),
                    local = list(scanfi_age_v2 = if (is.character(scanfiAge2020)) dirname(scanfiAge2020)))
   out
 }

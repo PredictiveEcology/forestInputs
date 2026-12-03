@@ -19,11 +19,13 @@
 #' * `holdout`: [validationHoldout()]
 #' * `plots`: [validationPlots()] (BC only: the plots are BC's)
 #' * `inventory`: [validationInventory()] (CASFRI; private)
+#' * `inventoryHoldout`: [validationCasfriGrid()] then [validationHoldout()] with CASFRI as base age `C`
+#'   (CASFRI where it has a stand origin, SCANFI in its holes; private)
 #'
 #' The disturbance rules come from [disturbancesByYear()] with the settings of
 #' [prepInputsDisturbanceYear()]: `final` (the default), `noPA` (`polygonAgreement = FALSE`), `pb1950`
 #' (`polygonsBefore = 1950`) and `julie` (both). Base ages: `S` SCANFI, `V` VRI, `VR` VRI where its
-#' photo is 2010 or later, else SCANFI.
+#' photo is 2010 or later, else SCANFI; `C` CASFRI (private step).
 #'
 #' @param elf the ELF's name, e.g. `"14.3"`.
 #' @param templateRaster the ELF's 240 m SCANFI biomass map of 1985 (a `SpatRaster` or file): its grid
@@ -59,7 +61,7 @@
 #'   ecozone and the result tables, for [strategyTable()]. Private CASFRI results are not in it.
 #' @export
 validateStandInputs <- function(elf, templateRaster, zones, outputPath, destinationPath,
-                                steps = c("records", "events", "holdout", "plots", "inventory"),
+                                steps = c("records", "events", "holdout", "plots", "inventory", "inventoryHoldout"),
                                 provinces = NULL, ecozone = sub("\\..*$", "", elf), ntemsPath = destinationPath,
                                 vriSource = NULL, plotsPath = NULL, casfriFile = NULL, privatePath = NULL,
                                 redo = FALSE) {
@@ -74,9 +76,9 @@ validateStandInputs <- function(elf, templateRaster, zones, outputPath, destinat
       startsWith(normalizePath(privatePath, mustWork = FALSE), normalizePath(outputPath, mustWork = FALSE)))
     stop("privatePath must not be inside outputPath: CASFRI results stay private")
   info <- function(f) { f <- f[file.exists(f)]; if (length(f)) unname(as.list(file.info(f)[, c("size", "mtime")])) }
-  run <- function(step, sig, fun) {
+  run <- function(step, sig, fun, doneDir = outputPath) {
     if (!step %in% steps) return(invisible())
-    doneF <- file.path(outputPath, paste0(".done_", step, ".rds"))
+    doneF <- file.path(doneDir, paste0(".done_", step, ".rds"))
     sig <- reproducible::.robustDigest(sig)
     if (!isTRUE(redo) && .stepUpToDate(doneF, sig)) {
       message(elf, ": ", step, " up to date")
@@ -106,6 +108,19 @@ validateStandInputs <- function(elf, templateRaster, zones, outputPath, destinat
   if (!is.null(casfriFile) && !is.null(privatePath))
     run("inventory", list(info(file.path(outputPath, "plotAges_visits.csv")), info(casfriFile)),
         function() validationInventory(outputPath, casfriFile, privatePath, plotsPath))
+  if (!is.null(casfriFile) && !is.null(privatePath)) {
+    pd <- file.path(privatePath, elf)
+    .mkdir(pd)
+    run("inventoryHoldout", list(tmplSig, info(file.path(outputPath, c("events.rds", "ntems_height.tif"))),
+                                 reproducible::.robustDigest(zr), info(scanfi2020), info(casfriFile)),
+        function() {
+          g <- validationCasfriGrid(tmpl, outputPath, casfriFile, privatePath)
+          if (is.null(g)) return(NULL)
+          f <- validationHoldout(tmpl, outputPath, zr, provinces, scanfi2020,
+                                 bases = list(C = terra::rast(g)[["origin"]]), writePath = pd)
+          c(g, f)
+        }, doneDir = pd)
+  }
   res <- .collectResults(outputPath, elf, ecozone)
   saveRDS(res, file.path(outputPath, "results.rds"))
   res
