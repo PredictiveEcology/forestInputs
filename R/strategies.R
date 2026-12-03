@@ -128,9 +128,12 @@ strategyTable <- function(results) {
       test = "measured age, BC ground plots", metric = "MAE (years)", better = "lower", score = MAE, diff = diffMAE, lo, hi,
       n = visits, ELF = E, inputs = pIn, runDate = runDate)]
   }
-  sp <- rbind(if (!is.null(r$speciesByZone) && nrow(r$speciesByZone)) r$speciesByZone,
-              if (!is.null(r$species) && nrow(r$species)) r$species[plots == "all"][, zone := "*"], fill = TRUE)
-  if (!is.null(sp) && nrow(sp)) {
+  ## rbindlist, not rbind: with both parts NULL (an ELF with no plots), base rbind() returns a 1 x 1 matrix
+  ## holding `fill`, which then passed for species rows
+  sp <- data.table::rbindlist(list(
+    if (!is.null(r$speciesByZone) && nrow(r$speciesByZone)) r$speciesByZone,
+    if (!is.null(r$species) && nrow(r$species)) r$species[plots == "all"][, zone := "*"]), fill = TRUE)
+  if (nrow(sp)) {
     sp <- sp[measure == "Leading genus"]
     one <- function(ch, sc, df, l, h) data.table::data.table(strategy = "regionalBest",
       province = ifelse(sp$zone == "*", "BC", provOf(sp$zone, NA)), zone = sp$zone,
