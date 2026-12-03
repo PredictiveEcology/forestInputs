@@ -12,7 +12,8 @@ replaceAgeInFires(standAgeMap, firePerimeters, startTime)
 \item{firePerimeters}{the earliest fire date to allow}
 
 \item{startTime}{date of the last fire year to be considered (e.g., start of fire
-period counting backwards). If missing, last fire year available will be used.}
+period counting backwards). If missing or earlier than 1950 (e.g., a simulation
+time of 0), the last fire year available is used.}
 }
 \value{
 a raster layer stand age map corrected for fires, with an attribute vector of pixel IDs
