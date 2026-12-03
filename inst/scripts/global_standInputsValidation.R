@@ -3,19 +3,19 @@
 ## their outputs are up to date, so the script can be run again after a stop, or after validationStale()
 ## names ELFs to redo.
 ##
-## Usage:  Rscript global_standInputsValidation.R [ELF ...]     (no ELF: every ELF with a template)
-## Settings (an R option, else an environment variable, else the default):
-##   standInputsValidation.workers   STANDINPUTS_WORKERS   ELFs run at once (default 4)
-##   standInputsValidation.out       STANDINPUTS_OUT       results (default ~/mntFast/outputs/standInputsValidation)
+## Usage: Rscript global_standInputsValidation.R. To change a setting, define its dot first, e.g.
+##   .elfs <- c("14.1", "14.3"); .steps <- "lidarHoldout"; source("global_standInputsValidation.R")
 ## Local zones come from PredictiveEcology/localEcozones at commit 0e6afb3 (R/localEcozones.R, downloaded once),
 ## called as elf/zones.R called it; provinces from the same GADM file it uses.
 ## CASFRI results are private: they go under ~/mntFast/data/casfri/standInputsValidation/<ELF>/ only.
 suppressMessages({library(forestInputs); library(data.table); library(terra)})
-setting <- function(opt, env, default) {
-  v <- getOption(opt, Sys.getenv(env, ""))
-  if (identical(v, "")) default else v
-}
-workers <- as.integer(setting("standInputsValidation.workers", "STANDINPUTS_WORKERS", 4))
+defaultDots <- list(
+  .elfs = character(),                                # ELFs to run; none: every ELF with a template
+  .steps = eval(formals(validateStandInputs)$steps), # steps of validateStandInputs() to run
+  .workers = 4L,                                      # ELFs run at once
+  .out = "~/mntFast/outputs/standInputsValidation"    # results
+)
+for (nm in names(defaultDots)) if (!exists(nm, inherits = FALSE)) assign(nm, defaultDots[[nm]])
 paths <- lapply(list(
   inputs = "~/mntFast/inputs",                       # <ELF>/biomass_<ELF>_1985_SCANFI.tif
   national = "~/mntFast/inputs/4.3",                 # NFDB, NBAC, SCANFI v2 ages (downloaded there if missing)
@@ -24,12 +24,13 @@ paths <- lapply(list(
   plots = "~/mntFast/data/bcGroundPlots",
   casfri = "~/mntFast/data/casfri/CASFRI-flat-latest-inv-internal-1.2.0/CASFRI-internal-flat-1.2.0.gpkg",
   private = "~/mntFast/data/casfri/standInputsValidation",
+  lidar = "~/mntFast/data/lidarbc",                  # BC lidar tile index and tiles (BC ELFs only)
   zonesData = "~/mntFast/data/localEcozones",
-  out = setting("standInputsValidation.out", "STANDINPUTS_OUT", "~/mntFast/outputs/standInputsValidation")
+  out = .out
 ), path.expand)
 dir.create(paths$out, recursive = TRUE, showWarnings = FALSE)
 template <- function(E) file.path(paths$inputs, E, sprintf("biomass_%s_1985_SCANFI.tif", E))
-elfs <- commandArgs(TRUE)
+elfs <- .elfs
 if (!length(elfs)) {
   elfs <- list.dirs(paths$inputs, full.names = FALSE, recursive = FALSE)
   elfs <- elfs[file.exists(template(elfs))]
@@ -69,13 +70,14 @@ runOne <- function(E) {
     z <- zonesFor(E, d)
     validateStandInputs(E, template(E), z$zones, d, destinationPath = paths$national,
                         provinces = z$provinces, ntemsPath = paths$ntems, vriSource = paths$vri,
-                        plotsPath = paths$plots, casfriFile = paths$casfri, privatePath = paths$private)
+                        plotsPath = paths$plots, casfriFile = paths$casfri, privatePath = paths$private,
+                        lidarPath = paths$lidar, steps = .steps)
   }, error = function(e) { message("ERROR ", E, ": ", conditionMessage(e)); NULL })
   message("---- ", E, " finished in ", format(round(Sys.time() - t0, 1)))
   if (is.null(res)) E else NULL
 }
 
-failed <- unlist(parallel::mclapply(elfs, runOne, mc.cores = workers, mc.preschedule = FALSE))
+failed <- unlist(parallel::mclapply(elfs, runOne, mc.cores = .workers, mc.preschedule = FALSE))
 if (length(failed)) cat("failed (see <ELF>/validation.log):", failed, "\n")
 
 done <- file.path(paths$out, list.dirs(paths$out, full.names = FALSE, recursive = FALSE))
