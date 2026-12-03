@@ -27,6 +27,7 @@ validateStandInputs(
   casfriFile = NULL,
   privatePath = NULL,
   lidarPath = NULL,
+  lidarShared = NULL,
   redo = FALSE
 )
 
@@ -122,8 +123,11 @@ the units of the national scheme; \code{NULL}: the whole ELF is one unit.}
 
 \item{privatePath}{where CASFRI results go (never under \code{outputPath}).}
 
-\item{lidarPath}{where BC's lidar tile index and tiles are found or downloaded; \code{NULL} to skip the
-lidar step.}
+\item{lidarPath}{this ELF's folder for BC's lidar tile index and tiles (and the cache of its height
+grid); \code{NULL} to skip the lidar step.}
+
+\item{lidarShared}{a folder shared by ELFs, where each lidar tile is downloaded once and hard-linked
+into each ELF's \code{lidarPath} (see \code{\link[=prepInputsLidarBC]{prepInputsLidarBC()}}); \code{NULL} for none.}
 
 \item{redo}{rerun the steps even when their outputs are up to date.}
 

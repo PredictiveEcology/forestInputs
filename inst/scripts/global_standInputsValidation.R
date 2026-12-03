@@ -13,7 +13,8 @@ defaultDots <- list(
   .elfs = character(),                                # ELFs to run; none: every ELF with a template
   .steps = eval(formals(validateStandInputs)$steps), # steps of validateStandInputs() to run
   .workers = 4L,                                      # ELFs run at once
-  .out = "~/mntFast/outputs/standInputsValidation"    # results
+  .out = "~/mntFast/outputs/standInputsValidation",   # results
+  .lidarShared = "~/mntFast/data/lidarbc/lidarbc_tiles" # BC lidar tiles, downloaded once for all ELFs
 )
 for (nm in names(defaultDots)) if (!exists(nm, inherits = FALSE)) assign(nm, defaultDots[[nm]])
 paths <- lapply(list(
@@ -24,7 +25,6 @@ paths <- lapply(list(
   plots = "~/mntFast/data/bcGroundPlots",
   casfri = "~/mntFast/data/casfri/CASFRI-flat-latest-inv-internal-1.2.0/CASFRI-internal-flat-1.2.0.gpkg",
   private = "~/mntFast/data/casfri/standInputsValidation",
-  lidar = "~/mntFast/data/lidarbc",                  # BC lidar tile index and tiles (BC ELFs only)
   zonesData = "~/mntFast/data/localEcozones",
   out = .out
 ), path.expand)
@@ -71,7 +71,8 @@ runOne <- function(E) {
     validateStandInputs(E, template(E), z$zones, d, destinationPath = paths$national,
                         provinces = z$provinces, ntemsPath = paths$ntems, vriSource = paths$vri,
                         plotsPath = paths$plots, casfriFile = paths$casfri, privatePath = paths$private,
-                        lidarPath = paths$lidar, steps = .steps)
+                        lidarPath = file.path(paths$inputs, E, "lidarbc"),
+                        lidarShared = path.expand(.lidarShared), steps = .steps)
   }, error = function(e) { message("ERROR ", E, ": ", conditionMessage(e)); NULL })
   message("---- ", E, " finished in ", format(round(Sys.time() - t0, 1)))
   if (is.null(res)) E else NULL

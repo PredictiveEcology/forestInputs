@@ -49,8 +49,10 @@
 #'   `NULL` to skip the plot step.
 #' @param casfriFile the private CASFRI flat GeoPackage; `NULL` to skip the inventory step.
 #' @param privatePath where CASFRI results go (never under `outputPath`).
-#' @param lidarPath where BC's lidar tile index and tiles are found or downloaded; `NULL` to skip the
-#'   lidar step.
+#' @param lidarPath this ELF's folder for BC's lidar tile index and tiles (and the cache of its height
+#'   grid); `NULL` to skip the lidar step.
+#' @param lidarShared a folder shared by ELFs, where each lidar tile is downloaded once and hard-linked
+#'   into each ELF's `lidarPath` (see [prepInputsLidarBC()]); `NULL` for none.
 #' @param redo rerun the steps even when their outputs are up to date.
 #' @param canladYears the CanLaD years cropped.
 #' @param nfdbURL,nbacURL the NFDB and NBAC polygon archives.
@@ -70,7 +72,7 @@ validateStandInputs <- function(elf, templateRaster, zones, outputPath, destinat
                                           "lidarHoldout"),
                                 provinces = NULL, ecozone = sub("\\..*$", "", elf), ntemsPath = destinationPath,
                                 vriSource = NULL, plotsPath = NULL, casfriFile = NULL, privatePath = NULL,
-                                lidarPath = NULL, redo = FALSE) {
+                                lidarPath = NULL, lidarShared = NULL, redo = FALSE) {
   steps <- match.arg(steps, several.ok = TRUE)
   if (!identical(basename(outputPath), elf)) stop("outputPath must end in the ELF's name (", elf, ")")
   .mkdir(outputPath)
@@ -132,7 +134,8 @@ validateStandInputs <- function(elf, templateRaster, zones, outputPath, destinat
                              reproducible::.robustDigest(zr), info(scanfi2020), .input("lidarbc_forest_index")),
         function() {
           g <- file.path(outputPath, "lidarbc_height.tif")
-          h <- prepInputsLidarBC(file.path(outputPath, "ntems_height.tif"), lidarPath)
+          h <- prepInputsLidarBC(file.path(outputPath, "ntems_height.tif"), lidarPath,
+                                 destinationPathShared = lidarShared, cachePath = file.path(lidarPath, "cache"))
           if (is.null(h)) return(NULL)
           terra::writeRaster(h, g, overwrite = TRUE, gdal = c("COMPRESS=DEFLATE"))
           yrs <- terra::freq(h[["year"]])

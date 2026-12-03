@@ -34,6 +34,7 @@ Imports:
     utils
 Suggests:
     curl,
+    fs,
     hsaCEtool,
     httr2,
     LandR,

@@ -8,18 +8,25 @@ prepInputsLidarBC(
   rasterToMatch,
   destinationPath,
   metric = "chm_p95",
-  status = "faib_complete"
+  status = "faib_complete",
+  destinationPathShared = NULL,
+  cachePath = getOption("reproducible.cachePath")
 )
 }
 \arguments{
 \item{rasterToMatch}{a \code{SpatRaster} (or file) giving the output grid.}
 
-\item{destinationPath}{folder for the tile index and tile zips.}
+\item{destinationPath}{this caller's folder for the tile index and tile zips.}
 
 \item{metric}{the band of the 20 m canopy structure metrics to use; see \verb{CSM_stack_*_names.csv}
 in any tile zip.}
 
 \item{status}{tile statuses in the index to use; only \code{"faib_complete"} tiles have products.}
+
+\item{destinationPathShared}{a folder shared by callers, where each tile is downloaded once (see
+\code{reproducible.destinationPathShared} in \code{\link[reproducible:reproducibleOptions]{reproducible::reproducibleOptions()}}); \code{NULL} for none.}
+
+\item{cachePath}{passed to \code{\link[reproducible:Cache]{reproducible::Cache()}}.}
 }
 \value{
 a \code{SpatRaster} on \code{rasterToMatch} with layers \code{height} (metres, \code{NA} where no tile) and
@@ -31,6 +38,12 @@ BC's Forest Analysis and Inventory Branch publishes forestry products from the p
 20 m stack of canopy structure metrics. This takes one metric from the 20 m stack (default
 \code{chm_p95}, the 95th percentile of return heights, a common lidar measure of top height) for every
 tile that overlaps \code{rasterToMatch}, and averages it onto that grid. The tile index and each tile
-are downloaded with \code{\link[reproducible:prepInputs]{reproducible::prepInputs()}} and \code{\link[reproducible:preProcess]{reproducible::preProcess()}} into
-\code{destinationPath}; tile zips are kept whole and read in place.
+come through \code{\link[reproducible:prepInputs]{reproducible::prepInputs()}} into \code{destinationPath}; tile zips are kept whole and read
+in place. The grid is made under \code{\link[reproducible:Cache]{reproducible::Cache()}}.
+}
+\details{
+Several callers (e.g. study areas run at once) each give their own \code{destinationPath} and the same
+\code{destinationPathShared}: each tile is then downloaded once, into \code{destinationPathShared}, and
+hard-linked into each \code{destinationPath}, with \code{prepInputs()}'s lock on each input in the shared
+folder. It sets \code{reproducible.destinationPathShared} for these downloads only.
 }
