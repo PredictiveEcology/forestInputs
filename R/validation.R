@@ -167,7 +167,10 @@ validateStandInputs <- function(elf, templateRaster, zones, outputPath, destinat
     ok <- tryCatch({
       r <- terra::rast(paste0("/vsicurl/", url))
       e <- terra::ext(tmpl)
-      if (!terra::same.crs(r, tmpl)) e <- terra::project(e, terra::crs(tmpl), terra::crs(r))
+      ## a source whose CRS text differs (CanLaD 1991's does) but cannot be projected to is taken to be on the
+      ## template's CRS, as gdal_translate -projwin does
+      if (!terra::same.crs(r, tmpl))
+        e <- tryCatch(terra::project(e, terra::crs(tmpl), terra::crs(r)), error = function(err) e)
       terra::crop(r, e, snap = "near", filename = part, overwrite = TRUE, datatype = terra::datatype(r)[1],
                   gdal = "COMPRESS=DEFLATE")
       file.rename(part, out)
@@ -244,10 +247,10 @@ validateStandInputs <- function(elf, templateRaster, zones, outputPath, destinat
   invisible(rows)
 }
 
-.provAbbrev <- c(`British Columbia` = "BC", Alberta = "AB", Saskatchewan = "SK", Manitoba = "MB", Ontario = "ON",
-                 `Québec` = "QC", Quebec = "QC", `New Brunswick` = "NB", `Nova Scotia` = "NS",
-                 `Prince Edward Island` = "PE", `Newfoundland and Labrador` = "NL", Yukon = "YT",
-                 `Northwest Territories` = "NT", Nunavut = "NU")
+.provAbbrev <- stats::setNames(
+  c("BC", "AB", "SK", "MB", "ON", "QC", "QC", "NB", "NS", "PE", "NL", "YT", "NT", "NU"),
+  c("British Columbia", "Alberta", "Saskatchewan", "Manitoba", "Ontario", "Qu\u00e9bec", "Quebec", "New Brunswick",
+    "Nova Scotia", "Prince Edward Island", "Newfoundland and Labrador", "Yukon", "Northwest Territories", "Nunavut"))
 .abbrev <- function(p) { a <- .provAbbrev[p]; ifelse(is.na(a), p, a) }
 
 utils::globalVariables(c(
@@ -265,5 +268,6 @@ utils::globalVariables(c(
   "scanfiAt", "set", "share", "source", "sp", "src", "step", "strategy", "t", "type", "url", "vriEv", "vriOrigin", "w",
   "wcc", "x.year", "y", "yb", "year", "zone", "choice", "visits", "measure", "SCANFI2025", "VRI2025", "diffMAE",
   "MAE", "default", "test", "metric", "better", "zoneType", "status", "remoteModified", "localModified", "reason",
-  "redo", "n0", "w0", "ELFs", ".EACHI", "ecozone", "J30", "VR"
+  "redo", "n0", "w0", "ELFs", ".EACHI", "ecozone", "J30", "VR", "AGE_TOT1", "AGET_TLSO", "ba", "cc",
+  "entry", "forestInputs", ".I", "lyr1_origin_lower", "lyr1_origin_upper", "runDate", "stand_photo_year"
 ))
