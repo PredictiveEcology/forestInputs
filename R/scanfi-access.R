@@ -117,17 +117,3 @@
          call. = FALSE)
   })
 }
-
-## ---------------------------------------------------------------------------
-## Messaging for SCANFI v3 access failures
-##
-## V3 is served directly by NRCan (no Google Drive layer), so a failure here is
-## usually a network hiccup or an outage, not a permissions problem, and the
-## guidance differs from .withSCANFIAccess() above.
-## ---------------------------------------------------------------------------
-
-## Where else to get v3 if the https server is unreachable.
-.scanfiV3FTPURL <- "ftp://ftp.maps.canada.ca/pub/nrcan_rncan/Forests_Foret/SCANFI/v3/"
-
-## Does this error look like the v3 https server refusing or dropping us? A bare status
-## code is enough here because this is only ever applied to a known SCANFI v3 fetch.

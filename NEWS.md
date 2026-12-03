@@ -1,5 +1,13 @@
 # forestInputs (development version)
 
+* `prepInputsFireYear()` reads a fire year stored as text as the year. It gave factor codes 1, 2, ...,
+  so the map was entirely `NA` (#4).
+* `prepInputsDisturbanceYear(polygon = )` no longer partially matches `polygonAgreement`, because
+  `polygonsBefore` shares the prefix; give the full name.
+* Cached calls of `prepInputsFireYear()`, including the one inside `prepInputsStandAgeMap()`, run again
+  once after upgrading from LandR, because `Cache()` keys include the function's code.
+* `inputsTable()`: the SCANFI stand age rows have `access = restricted` (their `url` is a shared Google
+  Drive folder); the public copies are in `mirror`.
 * `prepInputsDisturbanceYear()` takes regional settings, each defaulting to the current rule, so results do not
   change unless they are set (from Julie Turner's test in the southern interior BC mountains):
   `polygonsBefore` (before it an NFDB polygon counts without Pre-CanLaD; `1950` counts Pre-CanLaD alone),

@@ -139,3 +139,57 @@ test_that("prepInputsFireYear skips the pre-1972 archive when the records alread
                        useCache = FALSE)))
   expect_equal(sort(stats::na.omit(unique(terra::values(fires, mat = FALSE)))), c(1960, 1985))
 })
+
+## Fire polygons zipped as a local "url", for the tests below
+.fireZip <- function(fires) {
+  src <- withr::local_tempdir("fireSrc_", .local_envir = parent.frame())
+  terra::writeVector(fires, file.path(src, "fires.shp"))
+  zipped <- withr::with_dir(src, utils::zip("fires.zip", list.files(src, "^fires\\."), flags = "-q"))
+  skip_if_not(identical(zipped, 0L), "no zip utility")
+  paste0("file://", file.path(src, "fires.zip"))
+}
+.twoFires <- function(crs = "EPSG:3978") {
+  fires <- terra::vect(c("POLYGON ((600 600, 1200 600, 1200 1200, 600 1200, 600 600))",
+                         "POLYGON ((1300 1300, 1800 1300, 1800 1800, 1300 1800, 1300 1300))"), crs = "EPSG:3978")
+  fires$YEAR <- c(1995, 2010)
+  terra::project(fires, crs)
+}
+
+## as.numeric(as.factor()) gave factor codes 1, 2 instead of the years, and the
+## earliestYear filter then set every cell to NA
+test_that("prepInputsFireYear reads a fire year stored as text as the year", {
+  skip_if_not_installed("terra")
+  rtm <- terra::rast(terra::ext(0, 2400, 0, 2400), resolution = 240, crs = "EPSG:3978", vals = 1)
+  fires <- .twoFires()
+  fires$YEAR <- as.character(fires$YEAR)
+  url <- .fireZip(fires)
+  expect_warning(
+    out <- suppressMessages(prepInputsFireYear(rasterToMatch = rtm, url = url, useCache = FALSE,
+                                               destinationPath = withr::local_tempdir())),
+    "coerced to numeric")
+  expect_setequal(stats::na.omit(unique(terra::values(out, mat = FALSE))), c(1995, 2010))
+})
+
+test_that("prepInputsFireYear reprojects fire polygons in another CRS to rasterToMatch", {
+  skip_if_not_installed("terra")
+  rtm <- terra::rast(terra::ext(0, 2400, 0, 2400), resolution = 240, crs = "EPSG:3978", vals = 1)
+  url <- .fireZip(.twoFires(crs = "EPSG:4326"))
+  out <- suppressWarnings(suppressMessages(
+    prepInputsFireYear(rasterToMatch = rtm, url = url, useCache = FALSE, destinationPath = withr::local_tempdir())))
+  expect_true(terra::compareGeom(out, rtm, stopOnError = FALSE))
+  expect_equal(out[terra::cellFromXY(rtm, cbind(900, 900))][[1]], 1995)
+  expect_equal(out[terra::cellFromXY(rtm, cbind(1500, 1500))][[1]], 2010)
+})
+
+## The LandR version stopped with an error on a RasterLayer grid whenever there were fires
+test_that("prepInputsFireYear takes a RasterLayer rasterToMatch and returns a SpatRaster", {
+  skip_if_not_installed("terra")
+  skip_if_not_installed("raster")
+  rtm <- terra::rast(terra::ext(0, 2400, 0, 2400), resolution = 240, crs = "EPSG:3978", vals = 1)
+  url <- .fireZip(.twoFires())
+  out <- suppressWarnings(suppressMessages(
+    prepInputsFireYear(rasterToMatch = raster::raster(rtm), url = url, useCache = FALSE,
+                       destinationPath = withr::local_tempdir())))
+  expect_s4_class(out, "SpatRaster")
+  expect_equal(out[terra::cellFromXY(rtm, cbind(900, 900))][[1]], 1995)
+})
