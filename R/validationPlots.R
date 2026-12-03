@@ -384,11 +384,14 @@ validationPlots <- function(templateRaster, outputPath, zones, plotsPath, scanfi
   meas <- c(okG = "Leading genus", okS = "Leading species", ovG = "Overlap, genus", ovS = "Overlap, species",
             bcS = "Bray-Curtis, species")
   summ <- function(w, lab) data.table::rbindlist(lapply(names(meas), function(k) {
-    v <- vis[[paste0("VRI2025_", k)]][w]; s <- vis[[paste0("SCANFI2025_", k)]][w]; d <- as.numeric(v) - as.numeric(s)
-    bs <- replicate(1000, mean(sample(d, replace = TRUE)))
-    data.table::data.table(ELF = E, plots = lab, n = length(w), measure = meas[[k]], SCANFI2025 = round(mean(s), 3),
+    v <- as.numeric(vis[[paste0("VRI2025_", k)]][w]); s <- as.numeric(vis[[paste0("SCANFI2025_", k)]][w])
+    ## a plot with a measure missing on either map (e.g. no species share) is left out of that comparison; an
+    ## empty group gives n = 0 and NA scores (10.2.1 had such a group; quantile() stopped on the NaNs)
+    ok <- !is.na(v) & !is.na(s); v <- v[ok]; s <- s[ok]; d <- v - s
+    bs <- if (length(d)) replicate(1000, mean(sample(d, replace = TRUE))) else NA_real_
+    data.table::data.table(ELF = E, plots = lab, n = length(d), measure = meas[[k]], SCANFI2025 = round(mean(s), 3),
                            VRI2025 = round(mean(v), 3), diff = round(mean(d), 3),
-                           lo = round(stats::quantile(bs, .025, names = FALSE), 3), hi = round(stats::quantile(bs, .975, names = FALSE), 3)) }))
+                           lo = round(stats::quantile(bs, .025, names = FALSE, na.rm = TRUE), 3), hi = round(stats::quantile(bs, .975, names = FALSE, na.rm = TRUE), 3)) }))
   res <- rbind(summ(which(vis$group == "PSP"), "PSP"), summ(which(vis$group == "VRI phase 2"), "VRI phase 2"),
                summ(seq_len(nrow(vis)), "all"))
   files <- c(files, out(res, "summary"))
