@@ -163,8 +163,14 @@ validateStandInputs <- function(elf, templateRaster, zones, outputPath, destinat
 }
 .gdalRestore <- function(old) for (k in names(old)) terra::setGDALconfig(k, old[[k]])
 
+## The URL to read on try k. NRCan's server sometimes returns an incomplete header (an empty CRS or origin);
+## GDAL caches it per URL, so a plain retry reads the same bad header again (CanLaD 1986, 1996 and 2002 failed
+## all four tries with "extents do not overlap" in the first all-ELF run). A query string the server ignores
+## makes each retry a new URL to GDAL.
+.retryURL <- function(url, k) if (k > 1L) paste0(url, if (grepl("?", url, fixed = TRUE)) "&" else "?", "try=", k) else url
+
 ## The template's window of a remote raster, on the remote raster's own grid (as gdal_translate -projwin),
-## written to out. A failed read leaves no file; four tries.
+## written to out. A failed read leaves no file; four tries, each from a fresh header (.retryURL()).
 .cropRemote <- function(url, tmpl, out, tries = 4L) {
   if (file.exists(out)) return(out)
   old <- .gdalNet()
@@ -172,7 +178,7 @@ validateStandInputs <- function(elf, templateRaster, zones, outputPath, destinat
   part <- paste0(out, ".part.tif")
   for (k in seq_len(tries)) {
     ok <- tryCatch({
-      r <- terra::rast(paste0("/vsicurl/", url))
+      r <- terra::rast(paste0("/vsicurl/", .retryURL(url, k)))
       e <- terra::ext(tmpl)
       ## a source whose CRS text differs (CanLaD 1991's does) but cannot be projected to is taken to be on the
       ## template's CRS, as gdal_translate -projwin does
