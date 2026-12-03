@@ -15,3 +15,15 @@ test_that("strategyTable() handles an ELF with no plot or species results", {
   expect_no_error(st <- strategyTable(list(r)))
   expect_false(any(st$quantity %in% "species" & st$n > 0, na.rm = TRUE))
 })
+
+test_that("a step that wrote no files (plots outside BC) is up to date on resume", {
+  ## 10.2.2 resumed with 'invalid file argument': file.exists(NULL) errors
+  doneF <- withr::local_tempfile(fileext = ".rds")
+  saveRDS(list(sig = "abc", files = NULL), doneF)
+  expect_true(forestInputs:::.stepUpToDate(doneF, "abc"))
+  expect_false(forestInputs:::.stepUpToDate(doneF, "other"))
+  f <- withr::local_tempfile(fileext = ".csv"); writeLines("x", f)
+  saveRDS(list(sig = "abc", files = c(f, paste0(f, ".gone"))), doneF)
+  expect_false(forestInputs:::.stepUpToDate(doneF, "abc"))
+  expect_false(forestInputs:::.stepUpToDate(paste0(doneF, ".none"), "abc"))
+})

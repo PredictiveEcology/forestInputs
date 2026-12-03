@@ -78,12 +78,9 @@ validateStandInputs <- function(elf, templateRaster, zones, outputPath, destinat
     if (!step %in% steps) return(invisible())
     doneF <- file.path(outputPath, paste0(".done_", step, ".rds"))
     sig <- reproducible::.robustDigest(sig)
-    if (!isTRUE(redo) && file.exists(doneF)) {
-      d <- readRDS(doneF)
-      if (identical(d$sig, sig) && all(file.exists(d$files))) {
-        message(elf, ": ", step, " up to date")
-        return(invisible(d$files))
-      }
+    if (!isTRUE(redo) && .stepUpToDate(doneF, sig)) {
+      message(elf, ": ", step, " up to date")
+      return(invisible(readRDS(doneF)$files))
     }
     message(elf, ": ", step, " ...")
     files <- fun()
@@ -112,6 +109,13 @@ validateStandInputs <- function(elf, templateRaster, zones, outputPath, destinat
   res <- .collectResults(outputPath, elf, ecozone)
   saveRDS(res, file.path(outputPath, "results.rds"))
   res
+}
+
+## Is a step's done-file current? A step that wrote nothing (plots outside BC) records files = NULL.
+.stepUpToDate <- function(doneF, sig) {
+  if (!file.exists(doneF)) return(FALSE)
+  d <- readRDS(doneF)
+  identical(d$sig, sig) && all(file.exists(as.character(d$files)))
 }
 
 ## The public result tables of one ELF's folder (missing ones NULL)
