@@ -541,8 +541,9 @@ replaceAgeInFires <- function(standAgeMap, firePerimeters, startTime) {
   if (missing(startTime)) {
     startTime <- 0
   }
-  if (startTime < 1950 || startTime > 2023) {
-    message("'startTime' is missing or is not within a reasonable range of 1950 to 2023, ")
+  ## a startTime before 1950 is taken to be a simulation time (e.g. 0), not a year
+  if (startTime < 1950) {
+    message("'startTime' is missing or earlier than 1950, ")
     message("  --> The most recent fire year will be used.")
     startTime <- max(firePerimeters[], na.rm = TRUE)
   }

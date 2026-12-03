@@ -6,6 +6,11 @@
   `prescribed` (keep prescribed burns), `harvest` (which Landsat records give harvest, or a layer of harvest
   years such as BC cutblocks that replaces them), `unknownYear` (Pre-CanLaD's year 999) and `withType` (a
   second layer, the type of the last disturbance: 1 fire, 2 harvest). A 30 m `rasterToMatch` gives 30 m output.
+* `replaceAgeInFires()` uses a `startTime` after 2023. It treated any year after 2023 as missing and dated
+  each fire from the latest fire year in `firePerimeters` instead, so `prepInputsStandAgeMap()` with a
+  `dataYear` after 2023 made burned stands too young by the years between that fire and `dataYear`, unless
+  the area burned in `dataYear` itself. A `startTime` earlier than 1950 (e.g., a simulation time of 0) still
+  falls back to the latest fire year.
 
 # forestInputs 0.0.1
 
