@@ -127,6 +127,11 @@ validationPlots <- function(templateRaster, outputPath, zones, plotsPath, scanfi
   }
   vis[, scanfiAt := scanfiAt(vis, mapYr)]
   vis[, `:=`(S = scanfiAt + (MEAS_YR - mapYr), V = MEAS_YR - vriOrigin)]
+  ## SCANFI summarised over the plot's VRI polygon, so both maps are compared at the polygon VRI is
+  ## scored at; this also tolerates error in the plot coordinates
+  pa <- .scanfiByPolygon(r30, vis$FEATURE_ID, vis$mapYr, scanfiAgePath)
+  vis[, `:=`(Spm = pa$mean + (MEAS_YR - mapYr), Spmed = pa$median + (MEAS_YR - mapYr),
+             Spmax = pa$max + (MEAS_YR - mapYr))]
   vis[, VR := data.table::fifelse(!is.na(V) & photo >= 2010, V, S)]
   ev <- readRDS(file.path(outputPath, "events.rds"))
   ## each visit's last rule disturbance at its pixel at or before its year (the query table is built outside
@@ -138,13 +143,15 @@ validationPlots <- function(templateRaster, outputPath, zones, plotsPath, scanfi
     vis[, (paste0("ev_", r)) := last]
   }
   vis <- vis[!is.na(S) & !is.na(V) & !(vriOrigin > MEAS_YR)]
+  if (any(is.na(vis$Spm))) message(E, ": ", sum(is.na(vis$Spm)), " plot visits dropped: no SCANFI age in their VRI polygon")
+  vis <- vis[!is.na(Spm)]
   if (!nrow(vis)) return(none("no plots with SCANFI and VRI ages"))
   vis[, set := data.table::fifelse(type == "PSP", "PSP", "VRI phase 2")]
-  for (r in c("final", "pb1950")) for (b in c("S", "V", "VR")) {
+  for (r in c("final", "pb1950")) for (b in c("S", "V", "VR", "Spm", "Spmed", "Spmax")) {
     e <- vis[[paste0("ev_", r)]]
     vis[, (paste0(b, "_", r)) := data.table::fifelse(!is.na(e), MEAS_YR - e, get(b))]
   }
-  strat <- c("S", "V", "VR", "S_final", "V_final", "VR_final", "S_pb1950", "V_pb1950", "VR_pb1950")
+  strat <- c(outer(c("S", "V", "VR", "Spm", "Spmed", "Spmax"), c("", "_final", "_pb1950"), paste0))
   set.seed(5)
   grp <- list(PSP = which(vis$set == "PSP"), `VRI phase 2` = which(vis$set != "PSP"),
               `PSP, measured age <= 60` = which(vis$set == "PSP" & vis$measAge <= 60))
@@ -269,6 +276,27 @@ validationPlots <- function(templateRaster, outputPath, zones, plotsPath, scanfi
 }
 
 ## 1 km squares centred on the (rounded) plot coordinates, in crs
+## SCANFI age (the map of each visit's year) summarised over the 30 m cells of each visit's VRI polygon:
+## a data.table of mean, median and max, one row per visit, NA where the polygon has no SCANFI age.
+.scanfiByPolygon <- function(idRast, ids, yrs, scanfiAgePath) {
+  out <- data.table::data.table(mean = rep(NA_real_, length(ids)), median = NA_real_, max = NA_real_)
+  u <- unique(stats::na.omit(ids))
+  if (!length(u)) return(out)
+  cl <- terra::cells(idRast, u)[[1]]
+  cells <- data.table::data.table(id = terra::extract(idRast, cl)[[1]], cell = cl)
+  for (s in unique(yrs[!is.na(ids)])) {
+    r <- terra::rast(.localInput("scanfi_age_v2", scanfiAgePath, s))
+    xy <- terra::project(terra::xyFromCell(idRast, cells$cell), terra::crs(idRast), terra::crs(r))
+    ## as.numeric: SCANFI ages are integers, and median() of an even count gives a double
+    a <- cells[, list(id, age = as.numeric(terra::extract(r, xy)[[1]]))][!is.na(age)][
+      , list(mean = mean(age), median = stats::median(age), max = max(age)), by = id]
+    w <- which(yrs == s)
+    m <- match(ids[w], a$id)
+    out[w, `:=`(mean = a$mean[m], median = a$median[m], max = a$max[m])]
+  }
+  out
+}
+
 .squares <- function(d, crs) {
   v <- terra::vect(lapply(seq_len(nrow(d)), function(k)
     terra::as.polygons(terra::ext(d$X[k] - 500, d$X[k] + 500, d$Y[k] - 500, d$Y[k] + 500), crs = "EPSG:3005")))
