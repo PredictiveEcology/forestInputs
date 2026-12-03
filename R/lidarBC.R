@@ -4,9 +4,15 @@
 #' (LidarBC) for each BCGS 1:2,500 map tile. Each tile's zip holds a 1 m canopy height model and a
 #' 20 m stack of canopy structure metrics. This takes one metric from the 20 m stack (default
 #' `chm_p95`, the 95th percentile of return heights, a common lidar measure of top height) for every
-#' tile that overlaps `rasterToMatch`, and averages it onto that grid. The tile index and each tile
-#' come through [reproducible::prepInputs()] into `destinationPath`; tile zips are kept whole and read
-#' in place. The grid is made under [reproducible::Cache()].
+#' tile that overlaps `rasterToMatch`, and averages it onto that grid.
+#'
+#' Each tile goes through one [reproducible::prepInputs()] call that downloads its zip, reads the
+#' metric inside it, averages it onto the part of `rasterToMatch` under the tile and writes that small
+#' piece (`writeTo`), so memory and time stay those of one tile, and a rerun reuses the pieces. Tiles
+#' are grouped by BCGS 1:20,000 map sheet, one subfolder of `destinationPath` each (each with its own
+#' `CHECKSUMS.txt`), so `cores` workers can each take whole sheets. The pieces, already on the grid,
+#' are then joined into one raster on `rasterToMatch`, block by block. Each tile gives the cells whose
+#' centres fall in it, so a cell on a tile edge is the average of the part of it in its own tile.
 #'
 #' Several callers (e.g. study areas run at once) each give their own `destinationPath` and the same
 #' `destinationPathShared`: each tile is then downloaded once, into `destinationPathShared`, and
@@ -14,20 +20,22 @@
 #' folder. It sets `reproducible.destinationPathShared` for these downloads only.
 #'
 #' @param rasterToMatch a `SpatRaster` (or file) giving the output grid.
-#' @param destinationPath this caller's folder for the tile index and tile zips.
+#' @param destinationPath this caller's folder for the tile index, tile zips and gridded pieces.
 #' @param metric the band of the 20 m canopy structure metrics to use; see `CSM_stack_*_names.csv`
 #'   in any tile zip.
 #' @param status tile statuses in the index to use; only `"faib_complete"` tiles have products.
 #' @param destinationPathShared a folder shared by callers, where each tile is downloaded once (see
 #'   `reproducible.destinationPathShared` in [reproducible::reproducibleOptions()]); `NULL` for none.
-#' @param cachePath passed to [reproducible::Cache()].
+#' @param cores map sheets processed at once (forked workers; 1 on Windows).
+#' @param writeTo the file for the result; `NULL` leaves it in a temporary file.
 #' @return a `SpatRaster` on `rasterToMatch` with layers `height` (metres, `NA` where no tile) and
 #'   `year` (the year the tile was flown), or `NULL` when no tile overlaps.
 #' @export
 prepInputsLidarBC <- function(rasterToMatch, destinationPath, metric = "chm_p95", status = "faib_complete",
-                              destinationPathShared = NULL,
-                              cachePath = getOption("reproducible.cachePath")) {
+                              destinationPathShared = NULL, cores = 1L, writeTo = NULL) {
   rtm <- .asRast(rasterToMatch)
+  ## the pieces' paths go to GDAL (vrt()), which does not expand "~"
+  destinationPath <- path.expand(destinationPath)
   if (!is.null(destinationPathShared)) {
     old <- options(reproducible.destinationPathShared = path.expand(destinationPathShared))
     on.exit(options(old), add = TRUE)
@@ -38,32 +46,69 @@ prepInputsLidarBC <- function(rasterToMatch, destinationPath, metric = "chm_p95"
   tiles <- idx[idx$status %in% status & !is.na(idx$objstore) & nzchar(idx$objstore)]
   tiles <- tiles[terra::relate(tiles, area, "intersects")[, 1]]
   if (!nrow(tiles)) return(NULL)
-  message("LidarBC: ", nrow(tiles), " tiles over the grid")
-  zips <- vapply(tiles$objstore, function(u) {
-    prepInputs(url = u, targetFile = basename(u), archive = NA, fun = NA, destinationPath = destinationPath,
-               verbose = 0)
-    file.path(destinationPath, basename(u))
-  }, "", USE.NAMES = FALSE)
-  .lidarBCGrid(zips, as.integer(substr(tiles$startdate, 1, 4)), tiles, rtm, metric) |>
-    Cache(cachePath = cachePath, .functionName = "prepInputsLidarBC_grid")
+  ## each tile's part of the grid: the cells whose centres are in the map tile (maskTo), so the parts
+  ## do not overlap; the cells averaged reach 20 m past it, as the metrics may
+  own <- terra::project(tiles, terra::crs(rtm))
+  parts <- terra::project(terra::buffer(tiles, 20), terra::crs(rtm))
+  sheet <- substr(tiles$map_tile, 1, 7)
+  message("LidarBC: ", nrow(tiles), " tiles in ", length(unique(sheet)), " map sheets over the grid")
+  ## one job per map sheet, in a form that can go to another R process (terra::wrap)
+  jobs <- lapply(split(seq_len(nrow(tiles)), sheet), function(ks) list(
+    dir = file.path(destinationPath, sheet[ks[1]]), urls = tiles$objstore[ks],
+    years = as.integer(substr(tiles$startdate[ks], 1, 4)),
+    ## the tile's part of the grid, as a template: constant values, as prepInputs() reads them
+    to = lapply(ks, function(k) terra::wrap(terra::init(terra::crop(terra::rast(rtm), parts[k], snap = "out"), 1L))),
+    own = terra::wrap(own[ks])))
+  shared <- getOption("reproducible.destinationPathShared")
+  pieces <- if (cores > 1L) {
+    ## new R processes, not forks: a fork of a process that has used curl or GDAL can wait forever
+    ## on a lock one of their threads held when it forked
+    cl <- parallel::makePSOCKcluster(min(cores, length(jobs)))
+    on.exit(parallel::stopCluster(cl), add = TRUE)
+    parallel::clusterCall(cl, function(lp) invisible(.libPaths(lp)), .libPaths())
+    parallel::clusterApplyLB(cl, jobs, function(job, metric, shared) forestInputs:::.lidarSheet(job, metric, shared),
+                             metric = metric, shared = shared)
+  } else lapply(jobs, .lidarSheet, metric = metric, shared = shared)
+  v <- terra::vrt(unlist(pieces, use.names = FALSE), set_names = TRUE)
+  out <- terra::extend(terra::crop(v, rtm, snap = "near"), rtm)
+  names(out) <- c("height", "year")
+  terra::writeRaster(out, if (is.null(writeTo)) tempfile(fileext = ".tif") else writeTo, overwrite = TRUE,
+                     gdal = c("COMPRESS=DEFLATE"))
 }
 
-## One metric of each tile's 20 m canopy structure metrics, read inside its zip, averaged onto rtm;
-## and the year each tile was flown (later tiles win where tiles overlap).
-.lidarBCGrid <- function(zips, years, tiles, rtm, metric) {
+## The tiles of one map sheet, each through one prepInputs() call: download the zip into the sheet's
+## folder (once, into `shared`, if given), read the metric (.lidarCSM()), average it onto the tile's part
+## of the grid and write that piece. Returns the pieces' files.
+.lidarSheet <- function(job, metric, shared = NULL) {
+  if (!is.null(shared)) {
+    old <- options(reproducible.destinationPathShared = shared)
+    on.exit(options(old), add = TRUE)
+  }
+  own <- terra::unwrap(job$own)
+  vapply(seq_along(job$urls), function(i) {
+    u <- job$urls[i]
+    out <- file.path(job$dir, sub("\\.zip$", paste0("_", metric, "_grid.tif"), basename(u)))
+    prepInputs(url = u, targetFile = basename(u), archive = NA, destinationPath = job$dir,
+               ## "pkg::fn": prepInputs() finds it with getFromNamespace(), which reaches internal
+               ## functions; it does not parse ":::"
+               fun = "forestInputs::.lidarCSM", metric = metric, year = job$years[i],
+               to = terra::unwrap(job$to[[i]]), maskTo = own[i], method = "average", writeTo = out, verbose = 0)
+    out
+  }, "")
+}
+
+## One metric of a tile's 20 m canopy structure metrics, read inside its zip, in memory (a few thousand
+## cells; prepInputs() then reprojects it, and would otherwise reopen it through a /vsizip/ path), with
+## the year the tile was flown as a second layer.
+.lidarCSM <- function(targetFile, metric, year) {
   ## GDAL does not expand "~" inside /vsizip/ paths
-  zips <- normalizePath(zips, mustWork = TRUE)
-  csm <- vapply(zips, function(z) {
-    nm <- grep("_csm_.*\\.tif$", utils::unzip(z, list = TRUE)$Name, value = TRUE)
-    if (length(nm) != 1L) stop("expected one canopy structure metrics file in ", z, call. = FALSE)
-    paste0("/vsizip/", z, "/", nm)
-  }, "", USE.NAMES = FALSE)
-  band <- match(metric, names(terra::rast(csm[1])))
-  if (is.na(band)) stop("no band \"", metric, "\" in the canopy structure metrics", call. = FALSE)
-  h <- terra::vrt(csm, options = c("-b", band))
-  h <- terra::project(h, rtm, method = "average")
-  yr <- terra::rasterize(terra::project(tiles, terra::crs(rtm)), rtm, field = years)
-  out <- c(h, yr)
+  z <- normalizePath(targetFile, mustWork = TRUE)
+  nm <- grep("_csm_.*\\.tif$", utils::unzip(z, list = TRUE)$Name, value = TRUE)
+  if (length(nm) != 1L) stop("expected one canopy structure metrics file in ", z, call. = FALSE)
+  r <- terra::rast(paste0("/vsizip/", z, "/", nm))
+  if (!metric %in% names(r)) stop("no band \"", metric, "\" in the canopy structure metrics", call. = FALSE)
+  r <- terra::toMemory(r[[metric]])
+  out <- c(r, terra::init(r, year))
   names(out) <- c("height", "year")
   out
 }

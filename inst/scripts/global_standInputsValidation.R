@@ -14,7 +14,8 @@ defaultDots <- list(
   .steps = eval(formals(validateStandInputs)$steps), # steps of validateStandInputs() to run
   .workers = 4L,                                      # ELFs run at once
   .out = "~/mntFast/outputs/standInputsValidation",   # results
-  .lidarShared = "~/mntFast/data/lidarbc/lidarbc_tiles" # BC lidar tiles, downloaded once for all ELFs
+  .lidarShared = "~/mntFast/data/lidarbc/lidarbc_tiles", # BC lidar tiles, downloaded once for all ELFs
+  .lidarCores = 1L                                    # lidar map sheets at once, within each ELF
 )
 for (nm in names(defaultDots)) if (!exists(nm, inherits = FALSE)) assign(nm, defaultDots[[nm]])
 paths <- lapply(list(
@@ -72,7 +73,8 @@ runOne <- function(E) {
                         provinces = z$provinces, ntemsPath = paths$ntems, vriSource = paths$vri,
                         plotsPath = paths$plots, casfriFile = paths$casfri, privatePath = paths$private,
                         lidarPath = file.path(paths$inputs, E, "lidarbc"),
-                        lidarShared = path.expand(.lidarShared), steps = .steps)
+                        lidarShared = path.expand(.lidarShared), lidarCores = .lidarCores,
+                        steps = .steps)
   }, error = function(e) { message("ERROR ", E, ": ", conditionMessage(e)); NULL })
   message("---- ", E, " finished in ", format(round(Sys.time() - t0, 1)))
   if (is.null(res)) E else NULL

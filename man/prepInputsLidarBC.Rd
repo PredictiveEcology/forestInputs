@@ -10,13 +10,14 @@ prepInputsLidarBC(
   metric = "chm_p95",
   status = "faib_complete",
   destinationPathShared = NULL,
-  cachePath = getOption("reproducible.cachePath")
+  cores = 1L,
+  writeTo = NULL
 )
 }
 \arguments{
 \item{rasterToMatch}{a \code{SpatRaster} (or file) giving the output grid.}
 
-\item{destinationPath}{this caller's folder for the tile index and tile zips.}
+\item{destinationPath}{this caller's folder for the tile index, tile zips and gridded pieces.}
 
 \item{metric}{the band of the 20 m canopy structure metrics to use; see \verb{CSM_stack_*_names.csv}
 in any tile zip.}
@@ -26,7 +27,9 @@ in any tile zip.}
 \item{destinationPathShared}{a folder shared by callers, where each tile is downloaded once (see
 \code{reproducible.destinationPathShared} in \code{\link[reproducible:reproducibleOptions]{reproducible::reproducibleOptions()}}); \code{NULL} for none.}
 
-\item{cachePath}{passed to \code{\link[reproducible:Cache]{reproducible::Cache()}}.}
+\item{cores}{map sheets processed at once (forked workers; 1 on Windows).}
+
+\item{writeTo}{the file for the result; \code{NULL} leaves it in a temporary file.}
 }
 \value{
 a \code{SpatRaster} on \code{rasterToMatch} with layers \code{height} (metres, \code{NA} where no tile) and
@@ -37,11 +40,17 @@ BC's Forest Analysis and Inventory Branch publishes forestry products from the p
 (LidarBC) for each BCGS 1:2,500 map tile. Each tile's zip holds a 1 m canopy height model and a
 20 m stack of canopy structure metrics. This takes one metric from the 20 m stack (default
 \code{chm_p95}, the 95th percentile of return heights, a common lidar measure of top height) for every
-tile that overlaps \code{rasterToMatch}, and averages it onto that grid. The tile index and each tile
-come through \code{\link[reproducible:prepInputs]{reproducible::prepInputs()}} into \code{destinationPath}; tile zips are kept whole and read
-in place. The grid is made under \code{\link[reproducible:Cache]{reproducible::Cache()}}.
+tile that overlaps \code{rasterToMatch}, and averages it onto that grid.
 }
 \details{
+Each tile goes through one \code{\link[reproducible:prepInputs]{reproducible::prepInputs()}} call that downloads its zip, reads the
+metric inside it, averages it onto the part of \code{rasterToMatch} under the tile and writes that small
+piece (\code{writeTo}), so memory and time stay those of one tile, and a rerun reuses the pieces. Tiles
+are grouped by BCGS 1:20,000 map sheet, one subfolder of \code{destinationPath} each (each with its own
+\code{CHECKSUMS.txt}), so \code{cores} workers can each take whole sheets. The pieces, already on the grid,
+are then joined into one raster on \code{rasterToMatch}, block by block. Each tile gives the cells whose
+centres fall in it, so a cell on a tile edge is the average of the part of it in its own tile.
+
 Several callers (e.g. study areas run at once) each give their own \code{destinationPath} and the same
 \code{destinationPathShared}: each tile is then downloaded once, into \code{destinationPathShared}, and
 hard-linked into each \code{destinationPath}, with \code{prepInputs()}'s lock on each input in the shared

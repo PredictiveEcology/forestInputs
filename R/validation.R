@@ -49,10 +49,11 @@
 #'   `NULL` to skip the plot step.
 #' @param casfriFile the private CASFRI flat GeoPackage; `NULL` to skip the inventory step.
 #' @param privatePath where CASFRI results go (never under `outputPath`).
-#' @param lidarPath this ELF's folder for BC's lidar tile index and tiles (and the cache of its height
-#'   grid); `NULL` to skip the lidar step.
+#' @param lidarPath this ELF's folder for BC's lidar tile index, tiles and their gridded pieces; `NULL`
+#'   to skip the lidar step.
 #' @param lidarShared a folder shared by ELFs, where each lidar tile is downloaded once and hard-linked
 #'   into each ELF's `lidarPath` (see [prepInputsLidarBC()]); `NULL` for none.
+#' @param lidarCores lidar map sheets processed at once (see [prepInputsLidarBC()]).
 #' @param redo rerun the steps even when their outputs are up to date.
 #' @param canladYears the CanLaD years cropped.
 #' @param nfdbURL,nbacURL the NFDB and NBAC polygon archives.
@@ -72,7 +73,8 @@ validateStandInputs <- function(elf, templateRaster, zones, outputPath, destinat
                                           "lidarHoldout"),
                                 provinces = NULL, ecozone = sub("\\..*$", "", elf), ntemsPath = destinationPath,
                                 vriSource = NULL, plotsPath = NULL, casfriFile = NULL, privatePath = NULL,
-                                lidarPath = NULL, lidarShared = NULL, redo = FALSE) {
+                                lidarPath = NULL, lidarShared = NULL, lidarCores = 1L,
+                                redo = FALSE) {
   steps <- match.arg(steps, several.ok = TRUE)
   if (!identical(basename(outputPath), elf)) stop("outputPath must end in the ELF's name (", elf, ")")
   .mkdir(outputPath)
@@ -135,9 +137,8 @@ validateStandInputs <- function(elf, templateRaster, zones, outputPath, destinat
         function() {
           g <- file.path(outputPath, "lidarbc_height.tif")
           h <- prepInputsLidarBC(file.path(outputPath, "ntems_height.tif"), lidarPath,
-                                 destinationPathShared = lidarShared, cachePath = file.path(lidarPath, "cache"))
+                                 destinationPathShared = lidarShared, cores = lidarCores, writeTo = g)
           if (is.null(h)) return(NULL)
-          terra::writeRaster(h, g, overwrite = TRUE, gdal = c("COMPRESS=DEFLATE"))
           yrs <- terra::freq(h[["year"]])
           Y <- as.integer(yrs$value[which.max(yrs$count)])
           message(elf, ": lidar flown ", paste(yrs$value, collapse = ", "), "; ages for ", Y)
