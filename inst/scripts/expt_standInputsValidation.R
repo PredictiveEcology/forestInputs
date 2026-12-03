@@ -29,7 +29,12 @@ groups <- list(
   ## 2026-12-03: lidarBC_14 again, each ELF downloading into its own folder (~/mntFast/inputs/<ELF>/lidarbc) with
   ## the tiles shared once (.lidarShared, prepInputs' lock on each), and the grid under Cache(). Replaces
   ## lidarBC_14, which was stopped during 14.3 (one shared destinationPath, one ELF at a time)
-  lidarBC_14b = list(commit = "d0787fc", .elfs = c("14.3", "14.1"), .steps = "lidarHoldout", .workers = 2L)
+  lidarBC_14b = list(commit = "d0787fc", .elfs = c("14.3", "14.1"), .steps = "lidarHoldout", .workers = 2L),
+  ## 2026-12-03: lidarBC_14b again, each tile reduced to the 30 m grid as it comes (one prepInputs() call per
+  ## tile), map sheets on 4 workers per ELF. Replaces lidarBC_14b, stopped while 14.3 projected all its tiles
+  ## at once (15 GB, over 1.5 h) and 14.1 had 1,878 of 9,438 tiles
+  lidarBC_14c = list(commit = "c31e62d", .elfs = c("14.3", "14.1"), .steps = "lidarHoldout", .workers = 2L,
+                     .lidarCores = 4L)
 )
 
 if (!exists(".group", inherits = FALSE) || !.group %in% names(groups))
