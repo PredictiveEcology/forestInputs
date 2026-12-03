@@ -25,7 +25,11 @@ groups <- list(
                                .workers = 3L),
   ## 2026-12-03: BC lidar (LidarBC, 20 m 95th percentile height) as the held-out height, in place of NTEMS 2022
   ## one ELF at a time: both write the same tile folder and its CHECKSUMS.txt
-  lidarBC_14 = list(commit = "3fb6559", .elfs = c("14.3", "14.1"), .steps = "lidarHoldout", .workers = 1L)
+  lidarBC_14 = list(commit = "3fb6559", .elfs = c("14.3", "14.1"), .steps = "lidarHoldout", .workers = 1L),
+  ## 2026-12-03: lidarBC_14 again, each ELF downloading into its own folder (~/mntFast/inputs/<ELF>/lidarbc) with
+  ## the tiles shared once (.lidarShared, prepInputs' lock on each), and the grid under Cache(). Replaces
+  ## lidarBC_14, which was stopped during 14.3 (one shared destinationPath, one ELF at a time)
+  lidarBC_14b = list(commit = "d0787fc", .elfs = c("14.3", "14.1"), .steps = "lidarHoldout", .workers = 2L)
 )
 
 if (!exists(".group", inherits = FALSE) || !.group %in% names(groups))
