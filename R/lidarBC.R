@@ -62,6 +62,8 @@ prepInputsLidarBC <- function(rasterToMatch, destinationPath, metric = "chm_p95"
     cl <- parallel::makePSOCKcluster(min(cores, length(jobs)))
     on.exit(parallel::stopCluster(cl), add = TRUE)
     parallel::clusterCall(cl, function(lp) invisible(.libPaths(lp)), .libPaths())
+    message("LidarBC: ", length(cl), " workers; forestInputs from ",
+            paste(unique(unlist(parallel::clusterCall(cl, function() find.package("forestInputs")))), collapse = ", "))
     parallel::clusterApplyLB(cl, jobs, function(job, metric, shared) forestInputs:::.lidarSheet(job, metric, shared),
                              metric = metric, shared = shared)
   } else lapply(jobs, .lidarSheet, metric = metric, shared = shared)

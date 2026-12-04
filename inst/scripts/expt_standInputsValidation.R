@@ -69,7 +69,10 @@ getOrUpdatePkg(c("Require", "SpaDES.project"), c("2.1.1", "1.2.0.9034")) # only 
   lidarBC_14l = list(elfs = c("14.3", "14.1"), dots = list(.steps = "lidarHoldout", .lidarCores = 4L),
                      workers = 2L),
   ## 2026-12-03: a tile's error names the tile
-  lidarBC_14m = list(elfs = "14.1", dots = list(.steps = "lidarHoldout", .lidarCores = 4L), workers = 1L)
+  ## the error had no tile name: the lidar workers do not run this launch's forestInputs
+  lidarBC_14m = list(elfs = "14.1", dots = list(.steps = "lidarHoldout", .lidarCores = 4L), workers = 1L),
+  ## 2026-12-03: the lidar step says where its workers load forestInputs from
+  lidarBC_14n = list(elfs = "14.1", dots = list(.steps = "lidarHoldout", .lidarCores = 4L), workers = 1L)
 )
 
 if (!exists(".campaign", inherits = FALSE) || !.campaign %in% names(.campaigns))
