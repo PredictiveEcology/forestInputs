@@ -60,7 +60,12 @@ getOrUpdatePkg(c("Require", "SpaDES.project"), c("2.1.1", "1.2.0.9034")) # only 
   lidarBC_14j = list(elfs = c("14.3", "14.1"), dots = list(.steps = "lidarHoldout", .lidarCores = 4L),
                      workers = 2L),
   ## 2026-12-03: the check finds the zip through preProcess()
+  ## 14.1 failed on "[crop] extents do not overlap" in one worker, without the skip message; the same code
+  ## run outside the campaign skipped 094A032231 and completed the sheet, so every sheet is now cached
   lidarBC_14k = list(elfs = c("14.3", "14.1"), dots = list(.steps = "lidarHoldout", .lidarCores = 4L),
+                     workers = 2L),
+  ## 2026-12-03: the same, every 14.1 tile cached
+  lidarBC_14l = list(elfs = c("14.3", "14.1"), dots = list(.steps = "lidarHoldout", .lidarCores = 4L),
                      workers = 2L)
 )
 
