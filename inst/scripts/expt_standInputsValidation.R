@@ -76,7 +76,11 @@ getOrUpdatePkg(c("Require", "SpaDES.project"), c("2.1.1", "1.2.0.9034")) # only 
   ## forestInputs namespace, which they loaded on receipt, before .libPaths() was set
   lidarBC_14n = list(elfs = "14.1", dots = list(.steps = "lidarHoldout", .lidarCores = 4L), workers = 1L),
   ## 2026-12-03: functions sent to the workers made in the global environment
+  ## done: 14.3 up to date, 14.1 11.7 min (all tiles from the cache, bad tile 094A032231 skipped), table
   lidarBC_14o = list(elfs = c("14.3", "14.1"), dots = list(.steps = "lidarHoldout", .lidarCores = 4L),
+                     workers = 2L),
+  ## 2026-12-03: the same again, to show that a rerun does nothing
+  lidarBC_14p = list(elfs = c("14.3", "14.1"), dots = list(.steps = "lidarHoldout", .lidarCores = 4L),
                      workers = 2L)
 )
 
