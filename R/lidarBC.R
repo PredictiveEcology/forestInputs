@@ -108,7 +108,9 @@ prepInputsLidarBC <- function(rasterToMatch, destinationPath, metric = "chm_p95"
                     ## functions; it does not parse ":::"
                     fun = "forestInputs::.lidarCSM", metric = metric, year = job$years[i],
                     to = terra::unwrap(job$to[[i]]), maskTo = own[i], method = "average", writeTo = out,
-                    verbose = 0) |>
+                    ## one cache entry per tile, this one around the whole call: prepInputs()'s own caching
+                    ## of the read saves no time here (0.56 vs 0.57 s a tile) and keeps a copy of each tile
+                    useCache = FALSE, verbose = 0) |>
       Cache(cachePath = job$cachePath, .functionName = "prepInputsLidarBC_tile", verbose = 0)
     terra::sources(r)[1]
   }, "")
