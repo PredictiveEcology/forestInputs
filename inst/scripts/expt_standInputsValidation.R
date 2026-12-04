@@ -18,7 +18,9 @@ getOrUpdatePkg(c("Require", "SpaDES.project"), c("2.1.1", "1.2.0.9034")) # only 
 .global <- "~/GitHub/worktrees/forestInputs-validation/inst/scripts/global_standInputsValidation.R"
 .out <- "~/mntFast/outputs/standInputsValidation" # the global script's outputPath
 .devPackages <- c("PredictiveEcology/forestInputs@validation (HEAD)",
-                  "PredictiveEcology/reproducible@development (HEAD)")
+                  ## reproducible#693 (a lock on CHECKSUMS.txt), needed by parallel lidar workers sharing a
+                  ## download folder; back to reproducible@development once it is merged
+                  "PredictiveEcology/reproducible@fix/checksums-lock (HEAD)")
 
 ## Runs before experimentTmux (2026-12-02 and 03): each installed one forestInputs commit into its own library
 ## (~/mntFast/outputs/standInputsValidation/libs/<commit>) and ran the global script of that commit.
