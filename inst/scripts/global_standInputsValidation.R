@@ -27,13 +27,16 @@ proj <- SpaDES.project::setupProject(
                outputPath = "~/mntFast/outputs/standInputsValidation",
                inputPath = "~/mntFast/inputs",              # <ELF>/biomass_<ELF>_1985_SCANFI.tif
                cachePath = "~/mntFast/outputs/standInputsValidation/cache"),
+  ## before `packages`: the expt's preRunSetupProject(upTo = "require") evaluates the arguments only up to
+  ## `require`, and a .Rprofile written in projectPath pins every R process started there (the lidar
+  ## workers included) to the project library, without the run's dev library
+  updateRprofile = FALSE,
   ## minimum versions only: raised when the code needs a newer one (expt_standInputsValidation.R installs them,
   ## preRunSetupProject())
-  packages = c("PredictiveEcology/forestInputs@validation (>= 0.0.1.9010)", # prepInputsLidarBC(), lidarHoldout
+  packages = c("PredictiveEcology/forestInputs@validation (>= 0.0.1.9011)", # 9011: lidar jobs carry extents
                "PredictiveEcology/reproducible@development (>= 3.2.1.9090)",
                "JWTurn/hsaCEtool", "nanoparquet", "geodata", "data.table", "terra"),
-  require = c("forestInputs", "data.table", "terra"),
-  updateRprofile = FALSE
+  require = c("forestInputs", "data.table", "terra")
 )
 ## the data, by kind (not setupProject() paths)
 paths <- lapply(list(

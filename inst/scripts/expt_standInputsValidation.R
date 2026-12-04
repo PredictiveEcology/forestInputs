@@ -45,7 +45,13 @@ getOrUpdatePkg(c("Require", "SpaDES.project"), c("2.1.1", "1.2.0.9034")) # only 
   lidarBC_14g = list(elfs = c("14.3", "14.1"), dots = list(.steps = "lidarHoldout", .lidarCores = 4L),
                      workers = 2L),
   ## 2026-12-03: jobs carry extents, not rasters. 14.3 should be up to date; 14.1 reuses its cached sheets
+  ## 14.3 up to date (0.4 s); 14.1 failed in every sheet: a .Rprofile that preRunSetupProject() had written in
+  ## projectPath (updateRprofile came after `require`) pinned the lidar workers to the project library and its
+  ## older forestInputs
   lidarBC_14h = list(elfs = c("14.3", "14.1"), dots = list(.steps = "lidarHoldout", .lidarCores = 4L),
+                     workers = 2L),
+  ## 2026-12-03: .Rprofile removed, updateRprofile = FALSE before `packages`
+  lidarBC_14i = list(elfs = c("14.3", "14.1"), dots = list(.steps = "lidarHoldout", .lidarCores = 4L),
                      workers = 2L)
 )
 
