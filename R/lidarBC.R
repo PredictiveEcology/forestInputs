@@ -8,7 +8,9 @@
 #'
 #' Each tile goes through one [reproducible::prepInputs()] call that downloads its zip, reads the
 #' metric inside it, averages it onto the part of `rasterToMatch` under the tile and writes that small
-#' piece (`writeTo`), so memory and time stay those of one tile, and a rerun reuses the pieces. Tiles
+#' piece (`writeTo`), so memory and time stay those of one tile. Each call is under [reproducible::Cache()]
+#' (as `?prepInputs` advises: the cropping, projecting and writing are not cached inside it), in
+#' `cachePath`, so a rerun gets each piece back without reading, projecting or writing it again. Tiles
 #' are grouped by BCGS 1:20,000 map sheet, one subfolder of `destinationPath` each (each with its own
 #' `CHECKSUMS.txt`), so `cores` workers can each take whole sheets. The pieces, already on the grid,
 #' are then joined into one raster on `rasterToMatch`, block by block. Each tile gives the cells whose
@@ -26,16 +28,19 @@
 #' @param status tile statuses in the index to use; only `"faib_complete"` tiles have products.
 #' @param destinationPathShared a folder shared by callers, where each tile is downloaded once (see
 #'   `reproducible.destinationPathShared` in [reproducible::reproducibleOptions()]); `NULL` for none.
-#' @param cores map sheets processed at once (forked workers; 1 on Windows).
+#' @param cores map sheets processed at once (each in its own R process).
+#' @param cachePath where each tile's piece is cached (the project's cache); it should last between runs.
 #' @param writeTo the file for the result; `NULL` leaves it in a temporary file.
 #' @return a `SpatRaster` on `rasterToMatch` with layers `height` (metres, `NA` where no tile) and
 #'   `year` (the year the tile was flown), or `NULL` when no tile overlaps.
 #' @export
 prepInputsLidarBC <- function(rasterToMatch, destinationPath, metric = "chm_p95", status = "faib_complete",
-                              destinationPathShared = NULL, cores = 1L, writeTo = NULL) {
+                              destinationPathShared = NULL, cores = 1L, writeTo = NULL,
+                              cachePath = getOption("reproducible.cachePath")) {
   rtm <- .asRast(rasterToMatch)
   ## the pieces' paths go to GDAL (vrt()), which does not expand "~"
   destinationPath <- path.expand(destinationPath)
+  if (!is.null(cachePath)) cachePath <- path.expand(cachePath)
   if (!is.null(destinationPathShared)) {
     old <- options(reproducible.destinationPathShared = path.expand(destinationPathShared))
     on.exit(options(old), add = TRUE)
@@ -57,7 +62,7 @@ prepInputsLidarBC <- function(rasterToMatch, destinationPath, metric = "chm_p95"
     years = as.integer(substr(tiles$startdate[ks], 1, 4)),
     ## the tile's part of the grid, as a template: constant values, as prepInputs() reads them
     to = lapply(ks, function(k) terra::wrap(terra::init(terra::crop(terra::rast(rtm), parts[k], snap = "out"), 1L))),
-    own = terra::wrap(own[ks])))
+    own = terra::wrap(own[ks]), cachePath = cachePath))
   shared <- getOption("reproducible.destinationPathShared")
   pieces <- if (cores > 1L) {
     ## new R processes, not forks: a fork of a process that has used curl or GDAL can wait forever
@@ -88,7 +93,7 @@ prepInputsLidarBC <- function(rasterToMatch, destinationPath, metric = "chm_p95"
 
 ## The tiles of one map sheet, each through one prepInputs() call: download the zip into the sheet's
 ## folder (once, into `shared`, if given), read the metric (.lidarCSM()), average it onto the tile's part
-## of the grid and write that piece. Returns the pieces' files.
+## of the grid and write that piece, the whole call under Cache(). Returns the pieces' files.
 .lidarSheet <- function(job, metric, shared = NULL) {
   if (!is.null(shared)) {
     old <- options(reproducible.destinationPathShared = shared)
@@ -98,12 +103,14 @@ prepInputsLidarBC <- function(rasterToMatch, destinationPath, metric = "chm_p95"
   vapply(seq_along(job$urls), function(i) {
     u <- job$urls[i]
     out <- file.path(job$dir, sub("\\.zip$", paste0("_", metric, "_grid.tif"), basename(u)))
-    prepInputs(url = u, targetFile = basename(u), archive = NA, destinationPath = job$dir,
-               ## "pkg::fn": prepInputs() finds it with getFromNamespace(), which reaches internal
-               ## functions; it does not parse ":::"
-               fun = "forestInputs::.lidarCSM", metric = metric, year = job$years[i],
-               to = terra::unwrap(job$to[[i]]), maskTo = own[i], method = "average", writeTo = out, verbose = 0)
-    out
+    r <- prepInputs(url = u, targetFile = basename(u), archive = NA, destinationPath = job$dir,
+                    ## "pkg::fn": prepInputs() finds it with getFromNamespace(), which reaches internal
+                    ## functions; it does not parse ":::"
+                    fun = "forestInputs::.lidarCSM", metric = metric, year = job$years[i],
+                    to = terra::unwrap(job$to[[i]]), maskTo = own[i], method = "average", writeTo = out,
+                    verbose = 0) |>
+      Cache(cachePath = job$cachePath, .functionName = "prepInputsLidarBC_tile", verbose = 0)
+    terra::sources(r)[1]
   }, "")
 }
 

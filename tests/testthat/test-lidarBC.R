@@ -52,6 +52,7 @@ test_that("prepInputsLidarBC: each tile onto the grid; two callers with their ow
 
   rtm <- terra::rast(nrows = 1, ncols = 2, xmin = 0, xmax = 80, ymin = 0, ymax = 40, crs = "EPSG:3153")
   shared <- file.path(d, "shared")
+  withr::local_options(reproducible.cachePath = file.path(d, "cache")) # the project's one cache
   a <- prepInputsLidarBC(rtm, file.path(d, "elfA"), destinationPathShared = shared, writeTo = file.path(d, "a.tif"))
   withr::local_envvar(HOME = d) # the second caller's folder as a "~" path
   b <- prepInputsLidarBC(rtm, "~/elfB", destinationPathShared = shared)
@@ -70,6 +71,12 @@ test_that("prepInputsLidarBC: each tile onto the grid; two callers with their ow
     expect_true(file.exists(file.path(d, "elfA", sheet, paste0("t", k, "_chm_p95_grid.tif"))))
   }
   expect_null(getOption("reproducible.destinationPathShared"))
+
+  ## a rerun gets each piece back from the cache: no tile is read (or projected, or written) again
+  local_mocked_bindings(.lidarCSM = function(...) stop("a tile was read again"))
+  a2 <- prepInputsLidarBC(rtm, file.path(d, "elfA"), destinationPathShared = shared, writeTo = file.path(d, "a2.tif"))
+  expect_equal(terra::values(a2, mat = FALSE), terra::values(a, mat = FALSE))
+  expect_true(dir.exists(file.path(d, "cache")))
 })
 
 test_that("prepInputsLidarBC with cores = 2 gives the same grid, in separate R processes", {

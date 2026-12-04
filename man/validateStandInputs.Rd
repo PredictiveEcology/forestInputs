@@ -124,8 +124,8 @@ the units of the national scheme; \code{NULL}: the whole ELF is one unit.}
 
 \item{privatePath}{where CASFRI results go (never under \code{outputPath}).}
 
-\item{lidarPath}{this ELF's folder for BC's lidar tile index, tiles and their gridded pieces; \code{NULL}
-to skip the lidar step.}
+\item{lidarPath}{this ELF's folder for BC's lidar tile index, tiles and their gridded pieces (cached in
+\code{reproducible.cachePath}); \code{NULL} to skip the lidar step.}
 
 \item{lidarShared}{a folder shared by ELFs, where each lidar tile is downloaded once and hard-linked
 into each ELF's \code{lidarPath} (see \code{\link[=prepInputsLidarBC]{prepInputsLidarBC()}}); \code{NULL} for none.}

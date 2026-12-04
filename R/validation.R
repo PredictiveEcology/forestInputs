@@ -49,8 +49,8 @@
 #'   `NULL` to skip the plot step.
 #' @param casfriFile the private CASFRI flat GeoPackage; `NULL` to skip the inventory step.
 #' @param privatePath where CASFRI results go (never under `outputPath`).
-#' @param lidarPath this ELF's folder for BC's lidar tile index, tiles and their gridded pieces; `NULL`
-#'   to skip the lidar step.
+#' @param lidarPath this ELF's folder for BC's lidar tile index, tiles and their gridded pieces (cached in
+#'   `reproducible.cachePath`); `NULL` to skip the lidar step.
 #' @param lidarShared a folder shared by ELFs, where each lidar tile is downloaded once and hard-linked
 #'   into each ELF's `lidarPath` (see [prepInputsLidarBC()]); `NULL` for none.
 #' @param lidarCores lidar map sheets processed at once (see [prepInputsLidarBC()]).

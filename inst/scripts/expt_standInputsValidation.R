@@ -3,7 +3,7 @@
 ## names the forestInputs commit it runs. A run installs that commit into its own library, never into one a
 ## running job uses, and runs the global script's copy from that library, so later edits cannot reach it.
 ##
-## Run a group (in tmux, or in the background; the log is <.out>/<group>.log):
+## Run a group (in tmux, or in the background; the log is <outputPath>/<group>.log):
 ##   .group <- "lidarBC_14"; source("expt_standInputsValidation.R")
 ## Add a group for a new run; do not edit a group that has run.
 .repo <- "~/GitHub/worktrees/forestInputs-validation"   # git checkout of forestInputs holding the commits below
@@ -63,7 +63,7 @@ dots <- g[setdiff(names(g), "commit")]
 code <- c(sprintf(".libPaths(c(%s))", paste(deparse(c(lib, path.expand(.depLibs))), collapse = "")),
           vapply(names(dots), function(nm) paste(nm, "<-", paste(deparse(dots[[nm]]), collapse = "")), ""),
           sprintf("source(%s)", deparse(file.path(lib, "forestInputs", "scripts", "global_standInputsValidation.R"))))
-out <- path.expand(if (!is.null(dots$.out)) dots$.out else "~/mntFast/outputs/standInputsValidation")
+out <- path.expand("~/mntFast/outputs/standInputsValidation") # the global script's outputPath
 message("group ", .group, ": forestInputs ", g$commit, "; log ", file.path(out, paste0(.group, ".log")))
 system2(file.path(R.home("bin"), "Rscript"), c("-e", shQuote(paste(code, collapse = "; "))),
         stdout = file.path(out, paste0(.group, ".log")), stderr = file.path(out, paste0(.group, ".log")))

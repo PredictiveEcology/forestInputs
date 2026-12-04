@@ -11,7 +11,8 @@ prepInputsLidarBC(
   status = "faib_complete",
   destinationPathShared = NULL,
   cores = 1L,
-  writeTo = NULL
+  writeTo = NULL,
+  cachePath = getOption("reproducible.cachePath")
 )
 }
 \arguments{
@@ -27,9 +28,11 @@ in any tile zip.}
 \item{destinationPathShared}{a folder shared by callers, where each tile is downloaded once (see
 \code{reproducible.destinationPathShared} in \code{\link[reproducible:reproducibleOptions]{reproducible::reproducibleOptions()}}); \code{NULL} for none.}
 
-\item{cores}{map sheets processed at once (forked workers; 1 on Windows).}
+\item{cores}{map sheets processed at once (each in its own R process).}
 
 \item{writeTo}{the file for the result; \code{NULL} leaves it in a temporary file.}
+
+\item{cachePath}{where each tile's piece is cached (the project's cache); it should last between runs.}
 }
 \value{
 a \code{SpatRaster} on \code{rasterToMatch} with layers \code{height} (metres, \code{NA} where no tile) and
@@ -45,7 +48,9 @@ tile that overlaps \code{rasterToMatch}, and averages it onto that grid.
 \details{
 Each tile goes through one \code{\link[reproducible:prepInputs]{reproducible::prepInputs()}} call that downloads its zip, reads the
 metric inside it, averages it onto the part of \code{rasterToMatch} under the tile and writes that small
-piece (\code{writeTo}), so memory and time stay those of one tile, and a rerun reuses the pieces. Tiles
+piece (\code{writeTo}), so memory and time stay those of one tile. Each call is under \code{\link[reproducible:Cache]{reproducible::Cache()}}
+(as \code{?prepInputs} advises: the cropping, projecting and writing are not cached inside it), in
+\code{cachePath}, so a rerun gets each piece back without reading, projecting or writing it again. Tiles
 are grouped by BCGS 1:20,000 map sheet, one subfolder of \code{destinationPath} each (each with its own
 \code{CHECKSUMS.txt}), so \code{cores} workers can each take whole sheets. The pieces, already on the grid,
 are then joined into one raster on \code{rasterToMatch}, block by block. Each tile gives the cells whose
