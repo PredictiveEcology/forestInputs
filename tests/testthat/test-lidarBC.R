@@ -86,3 +86,23 @@ test_that("prepInputsLidarBC with cores = 2 gives the same grid, in separate R p
   expect_equal(terra::values(two, mat = FALSE), terra::values(one, mat = FALSE))
   expect_equal(terra::values(two[["year"]], mat = FALSE), c(2023, 2024))
 })
+
+test_that(".lidarTilesOver drops tiles just outside a large grid that its outline in BC Albers takes in", {
+  skip_if_not_installed("terra")
+  ## ELF 14.1's 30 m grid (NTEMS, Canada Lambert conformal conic) and two real map tiles just below its bottom
+  ## edge, from the LidarBC index: a straight-edged outline of the grid in BC Albers takes them in, and the
+  ## grid could not be cut to them ("extents do not overlap")
+  lcc <- "+proj=lcc +lat_0=0 +lon_0=-95 +lat_1=49 +lat_2=77 +x_0=0 +y_0=0 +datum=NAD83 +units=m +no_defs"
+  rtm <- terra::rast(terra::ext(-2058060, -1543020, 7335060, 8094900), resolution = 30, crs = lcc)
+  tiles <- terra::vect(c(
+    paste("POLYGON ((1275322.93 822013.186, 1273625.157 821915.95, 1273545.948 823307.578, 1273547.299 823307.655,",
+          "1273830.167 823323.764, 1274113.034 823339.89, 1274395.9 823356.032, 1274678.766 823372.19,",
+          "1274961.63 823388.366, 1275243.246 823404.487, 1275322.93 822013.186))"),
+    "POLYGON ((1281949.888 825189.966, 1280253.366 825090.397, 1280172.135 826482.88, 1281868.235 826581.222, 1281949.888 825189.966))",
+    ## and one inside the grid, 20 km north of the first
+    "POLYGON ((1275322.93 842013.186, 1273625.157 841915.95, 1273545.948 843307.578, 1275243.246 843404.487, 1275322.93 842013.186))"),
+    crs = "EPSG:3153")
+  kept <- forestInputs:::.lidarTilesOver(tiles, rtm)
+  expect_equal(nrow(kept), 1L)
+  expect_no_error(terra::crop(rtm, terra::project(terra::buffer(kept, 20), lcc), snap = "out"))
+})

@@ -42,9 +42,8 @@ prepInputsLidarBC <- function(rasterToMatch, destinationPath, metric = "chm_p95"
   }
   idx <- prepInputs(url = .input("lidarbc_forest_index"), destinationPath = destinationPath,
                     fun = "terra::vect")
-  area <- terra::project(terra::as.polygons(terra::ext(rtm), crs = terra::crs(rtm)), terra::crs(idx))
   tiles <- idx[idx$status %in% status & !is.na(idx$objstore) & nzchar(idx$objstore)]
-  tiles <- tiles[terra::relate(tiles, area, "intersects")[, 1]]
+  tiles <- .lidarTilesOver(tiles, rtm)
   if (!nrow(tiles)) return(NULL)
   ## each tile's part of the grid: the cells whose centres are in the map tile (maskTo), so the parts
   ## do not overlap; the cells averaged reach 20 m past it, as the metrics may
@@ -74,6 +73,17 @@ prepInputsLidarBC <- function(rasterToMatch, destinationPath, metric = "chm_p95"
   names(out) <- c("height", "year")
   terra::writeRaster(out, if (is.null(writeTo)) tempfile(fileext = ".tif") else writeTo, overwrite = TRUE,
                      gdal = c("COMPRESS=DEFLATE"))
+}
+
+## The tiles of the index whose outline (with the 20 m margin) overlaps the grid. A first cut in the
+## index's projection (fast: 130,000 tiles); then, in the grid's projection, the tiles that really overlap
+## it: the grid's outline projected to BC Albers is not the grid, so the first cut keeps some that do not.
+.lidarTilesOver <- function(tiles, rtm) {
+  box <- terra::as.polygons(terra::ext(rtm), crs = terra::crs(rtm))
+  area <- terra::buffer(terra::project(terra::densify(box, terra::res(rtm)[1] * 10), terra::crs(tiles)), 100)
+  tiles <- tiles[terra::relate(tiles, area, "intersects")[, 1]]
+  if (!nrow(tiles)) return(tiles)
+  tiles[terra::relate(terra::project(terra::buffer(tiles, 20), terra::crs(rtm)), box, "intersects")[, 1]]
 }
 
 ## The tiles of one map sheet, each through one prepInputs() call: download the zip into the sheet's
