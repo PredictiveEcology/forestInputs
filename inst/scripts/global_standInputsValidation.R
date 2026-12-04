@@ -10,8 +10,6 @@
 ## Local zones come from PredictiveEcology/localEcozones at commit 0e6afb3 (R/localEcozones.R, downloaded once),
 ## called as elf/zones.R called it; provinces from the same GADM file it uses.
 ## CASFRI results are private: they go under ~/mntFast/data/casfri/standInputsValidation/<ELF>/ only.
-## a CRAN mirror other than the cloud one, which is periodically blocked (as in MPB)
-repos <- c("https://predictiveecology.r-universe.dev", "https://muug.ca/mirror/cran/")
 if (!exists("getOrUpdatePkg"))
   source("https://raw.githubusercontent.com/PredictiveEcology/pemisc/refs/heads/development/R/getOrUpdatePkg.R")
 getOrUpdatePkg(c("Require", "SpaDES.project"), c("2.1.1", "1.2.0.9034")) # only install/update if required
