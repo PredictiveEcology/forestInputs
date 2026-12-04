@@ -46,7 +46,7 @@ if (!exists(".campaign", inherits = FALSE) || !.campaign %in% names(.campaigns))
 cmp <- .campaigns[[.campaign]]
 
 ## install the packages once, here, so the workers only read the library
-outs <- SpaDES.project::preRunSetupProject(file = path.expand(.global), upTo = "params")
+outs <- SpaDES.project::preRunSetupProject(file = path.expand(.global), upTo = "require") # paths, packages, require
 
 dots <- as.data.frame(lapply(cmp$dots, function(x) paste(x, collapse = ",")))
 df <- rbind(
