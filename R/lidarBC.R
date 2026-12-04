@@ -152,6 +152,11 @@ prepInputsLidarBC <- function(rasterToMatch, destinationPath, metric = "chm_p95"
         ## where the zip is (the sheet's folder or only the shared one): preProcess() says, fetching it if needed
         z <- preProcess(url = u, targetFile = basename(u), archive = NA, destinationPath = job$dir,
                         verbose = 0)$targetFilePath
+        ## a tile with only the 1 m canopy height model and no canopy structure metrics (e.g. 094H082412)
+        if (!length(.lidarCSMFile(z))) {
+          message("LidarBC: tile ", basename(u), " skipped: it has no canopy structure metrics")
+          return(NULL)
+        }
         if (!.lidarDataInTile(z, own[i], metric)) {
           message("LidarBC: tile ", basename(u), " skipped: its data lie outside its map tile")
           return(NULL)
@@ -169,13 +174,16 @@ prepInputsLidarBC <- function(rasterToMatch, destinationPath, metric = "chm_p95"
                 terra::buffer(tile, 20), "intersects")[1, 1]
 }
 
+## The canopy structure metrics file(s) inside a tile's zip
+.lidarCSMFile <- function(zip) grep("_csm_.*\\.tif$", utils::unzip(zip, list = TRUE)$Name, value = TRUE)
+
 ## One metric of a tile's 20 m canopy structure metrics, read inside its zip, in memory (a few thousand
 ## cells; prepInputs() then reprojects it, and would otherwise reopen it through a /vsizip/ path), with
 ## the year the tile was flown as a second layer.
 .lidarCSM <- function(targetFile, metric, year) {
   ## GDAL does not expand "~" inside /vsizip/ paths
   z <- normalizePath(targetFile, mustWork = TRUE)
-  nm <- grep("_csm_.*\\.tif$", utils::unzip(z, list = TRUE)$Name, value = TRUE)
+  nm <- .lidarCSMFile(z)
   if (length(nm) != 1L) stop("expected one canopy structure metrics file in ", z, call. = FALSE)
   r <- terra::rast(paste0("/vsizip/", z, "/", nm))
   if (!metric %in% names(r)) stop("no band \"", metric, "\" in the canopy structure metrics", call. = FALSE)

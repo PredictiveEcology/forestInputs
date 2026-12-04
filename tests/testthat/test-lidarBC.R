@@ -166,6 +166,21 @@ test_that("prepInputsLidarBC skips a tile whose data lie outside its map tile", 
   expect_equal(terra::values(b[["height"]], mat = FALSE), c(20, NA))
 })
 
+test_that("prepInputsLidarBC skips a tile with no canopy structure metrics", {
+  skip_if_not_installed("terra")
+  skip_if_not_installed("withr")
+  d <- withr::local_tempdir()
+  indexUrl <- .fakeServer(d)
+  ## t2's zip holds only the 1 m canopy height model, as LidarBC's 094H082412 does
+  srv <- file.path(d, "server"); file.remove(file.path(srv, "t2.zip"))
+  withr::with_dir(srv, utils::zip("t2.zip", "t2_bem_chm_1.tif", flags = "-q"))
+  local_mocked_bindings(.input = function(name, field = "url", year = NULL) indexUrl)
+  withr::local_options(reproducible.cachePath = file.path(d, "cache"))
+  rtm <- terra::rast(nrows = 1, ncols = 2, xmin = 0, xmax = 80, ymin = 0, ymax = 40, crs = "EPSG:3153")
+  expect_message(a <- prepInputsLidarBC(rtm, file.path(d, "elf")), "t2.zip skipped: it has no canopy structure")
+  expect_equal(terra::values(a[["height"]], mat = FALSE), c(20, NA))
+})
+
 test_that("prepInputsLidarBC's workers run the forestInputs of the caller, not one earlier on .libPaths()", {
   skip_on_cran()
   skip_if_not_installed("terra")

@@ -101,14 +101,15 @@ getOrUpdatePkg(c("Require", "SpaDES.project"), c("2.1.1", "1.2.0.9034")) # only 
     dots = list(.steps = "holdout,lidarHoldout", .lidarCores = 6L), workers = 12L),
   ## 2026-12-04, after rulesByPeriod: CASFRI (private) with its vintage: on the plots, CASFRI reset by Landsat
   ## records after its photo (CJ) and only from 2010 photos (CR), by years from photo to visit; in the held-out
-  ## height test, CR beside C, the new fire rules, and the share of CASFRI with a photo year
-    casfriVintage = list(
+  ## height test, CR beside C, the new fire rules, and the share of CASFRI with a photo year. lidarHoldout again: up
+## to date where rulesByPeriod did it; redone where a lidar tile had no canopy structure metrics (4.3)
+  casfriVintage = list(
     elfs = c("14.3", "14.1", "14.2", "14.4", "13.1", "13.2.1", "13.2.2", "12.3", "12.1_2", "10.2.1", "10.3.1_2",
              "9.1.1", "9.1.2", "9.2.1", "4.3", "10.2.2", "11.1_2", "11.3", "11.4", "12.4", "15.1", "15.2.1",
              "15.2.2", "3.1.1_2", "4.1", "4.2.1", "4.2.2", "5.1.1", "5.1.2", "5.1.3", "5.2.1", "5.2.2", "5.3.1",
              "5.3.2", "6.1.1", "6.1.2", "6.1.3", "6.2.1", "6.2.2", "6.2.3", "6.3.1", "6.3.2", "6.4", "6.5",
              "6.6.1", "6.6.2", "7.1", "8.1_2", "9.2.2", "9.2.3", "9.3"),
-    dots = list(.steps = "inventory,inventoryHoldout"), workers = 12L)
+    dots = list(.steps = "inventory,inventoryHoldout,lidarHoldout", .lidarCores = 6L), workers = 12L)
 )
 
 if (!exists(".campaign", inherits = FALSE) || !.campaign %in% names(.campaigns))
