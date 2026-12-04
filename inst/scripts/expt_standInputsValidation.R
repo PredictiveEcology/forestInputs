@@ -11,7 +11,8 @@
 ##   .campaign <- "lidarBC_14f"; source("expt_standInputsValidation.R")
 ## Add a campaign for a new run; do not edit one that has run.
 ## SpaDES.project and Require, before anything uses them
-repos <- c("https://predictiveecology.r-universe.dev", "https://cloud.r-project.org")
+## a CRAN mirror other than the cloud one, which is periodically blocked (as in MPB)
+repos <- c("https://predictiveecology.r-universe.dev", "https://muug.ca/mirror/cran/")
 if (!exists("getOrUpdatePkg"))
   source("https://raw.githubusercontent.com/PredictiveEcology/pemisc/refs/heads/development/R/getOrUpdatePkg.R")
 getOrUpdatePkg(c("Require", "SpaDES.project"), c("2.1.1", "1.2.0.9034")) # only install/update if required
