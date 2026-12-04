@@ -38,7 +38,11 @@ groups <- list(
   lidarBC_14c = list(commit = "c31e62d", .elfs = c("14.3", "14.1"), .steps = "lidarHoldout", .workers = 2L,
                      .lidarCores = 4L),
   ## 2026-12-03: 14.1 with the tiles selected in the grid's own projection
-  lidarBC_14d = list(commit = "7c6375e", .elfs = "14.1", .steps = "lidarHoldout", .workers = 1L, .lidarCores = 8L)
+  ## 14.1 stopped after 9,362 of 9,511 tiles: 3 workers failed reading the shared CHECKSUMS.txt, which
+  ## several workers rewrote at once, losing rows (reproducible#693)
+  lidarBC_14d = list(commit = "7c6375e", .elfs = "14.1", .steps = "lidarHoldout", .workers = 1L, .lidarCores = 8L),
+  ## 2026-12-03: 14.1's remaining tiles on one worker, until reproducible#693 is in the dependencies
+  lidarBC_14e = list(commit = "7c6375e", .elfs = "14.1", .steps = "lidarHoldout", .workers = 1L, .lidarCores = 1L)
 )
 
 if (!exists(".group", inherits = FALSE) || !.group %in% names(groups))
