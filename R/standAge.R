@@ -332,7 +332,7 @@ prepInputsStandAgeMap <- function(
 #'
 #' @export
 #'
-#' @examplesIf !isTRUE(as.logical(Sys.getenv("CI")))
+#' @examplesIf !isTRUE(as.logical(Sys.getenv("CI"))) && requireNamespace("withr", quietly = TRUE)
 #' ## NOTE: runs locally, skipped on CI -- downloads NFDB_poly.zip from
 #' ## cwfis.cfs.nrcan.gc.ca (same predicate as testthat::skip_on_ci())
 #' withr::local_options(list(
@@ -378,12 +378,6 @@ prepInputsFireYear <- function(..., rasterToMatch, fireField = "YEAR", earliestY
   if (!terra::same.crs(allFires, rasterToMatch)) {
     allFires <- terra::project(allFires, rasterToMatch)
   }
-  yr <- as.data.frame(allFires)[[fireField]]
-  if (!is.numeric(yr)) {
-    warning("Chosen fireField will be coerced to numeric")
-    allFires[[fireField]] <- as.numeric(as.factor(yr))
-  }
-
   ## fun = max to take the most recent fire year
   fireRas <- terra::rasterize(allFires, rasterToMatch, field = fireField, fun = max)
   v <- terra::values(fireRas, mat = FALSE)
@@ -480,6 +474,13 @@ prepInputsFireYear <- function(..., rasterToMatch, fireField = "YEAR", earliestY
   ## the reason this isn't combined into one function is due to geometry issues in NFDB
   allFires <- allFires[terra::is.valid(allFires), ] ## drop invalid geometries
 
+  ## a year stored as text ("1995") is read as the year; as.factor() gave factor codes 1..k
+  yr <- as.data.frame(allFires)[[fireField]]
+  if (!is.numeric(yr)) {
+    warning("Chosen fireField will be coerced to numeric")
+    allFires[[fireField]] <- suppressWarnings(as.numeric(as.character(yr)))
+  }
+
   ## rasterize(fun = max) keeps only the latest fire per pixel, which would hide an earlier fire
   ## from a caller whose data year is before it: drop the later fires first.
   if (is.finite(latestYear)) {
@@ -504,7 +505,8 @@ prepInputsFireYear <- function(..., rasterToMatch, fireField = "YEAR", earliestY
 #' Replace stand age with time since last fire
 #'
 #' @param standAgeMap a raster layer stand age map
-#' @param firePerimeters the earliest fire date to allow
+#' @param firePerimeters a `SpatRaster` of fire years on the grid of `standAgeMap`,
+#'   e.g., from [prepInputsFireYear()]
 #' @template startTime
 #'
 #' @return a raster layer stand age map corrected for fires, with an attribute vector of pixel IDs

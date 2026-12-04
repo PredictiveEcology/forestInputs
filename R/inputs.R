@@ -4,8 +4,11 @@
 #' functions here read by default, with where each comes from. The columns follow the inputs
 #' table of hsaCEtool (`name`, `title`, `theme`, `url`, `path`, `target_file`, `archive`,
 #' `access`, `provider`, `terms`, `notes`), plus `year` (the year or years a row covers) and
-#' `mirror` (a public copy of `url`, used when `url` cannot be reached). A `%d` in `url` and
+#' `mirror` (a public copy of `url`; the SCANFI readers use it through [scanfiUrlRemap()]). A `%d` in `url` and
 #' `target_file` stands for the year, for inputs with one file per year.
+#'
+#' `access` is `public` when anyone can download `url`, and `restricted` when `url` needs
+#' permission (e.g., a shared Google Drive folder).
 #'
 #' The function defaults read their URLs from this table, so a moved file is fixed here once.
 #' The table is `system.file("extdata", "inputs.csv", package = "forestInputs")`.

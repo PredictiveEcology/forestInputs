@@ -17,10 +17,13 @@ One row per input: the fire polygons, Landsat disturbance maps and stand age map
 functions here read by default, with where each comes from. The columns follow the inputs
 table of hsaCEtool (\code{name}, \code{title}, \code{theme}, \code{url}, \code{path}, \code{target_file}, \code{archive},
 \code{access}, \code{provider}, \code{terms}, \code{notes}), plus \code{year} (the year or years a row covers) and
-\code{mirror} (a public copy of \code{url}, used when \code{url} cannot be reached). A \verb{\%d} in \code{url} and
+\code{mirror} (a public copy of \code{url}; the SCANFI readers use it through \code{\link[=scanfiUrlRemap]{scanfiUrlRemap()}}). A \verb{\%d} in \code{url} and
 \code{target_file} stands for the year, for inputs with one file per year.
 }
 \details{
+\code{access} is \code{public} when anyone can download \code{url}, and \code{restricted} when \code{url} needs
+permission (e.g., a shared Google Drive folder).
+
 The function defaults read their URLs from this table, so a moved file is fixed here once.
 The table is \code{system.file("extdata", "inputs.csv", package = "forestInputs")}.
 }

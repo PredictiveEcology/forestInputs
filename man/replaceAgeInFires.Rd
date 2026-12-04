@@ -9,7 +9,8 @@ replaceAgeInFires(standAgeMap, firePerimeters, startTime)
 \arguments{
 \item{standAgeMap}{a raster layer stand age map}
 
-\item{firePerimeters}{the earliest fire date to allow}
+\item{firePerimeters}{a \code{SpatRaster} of fire years on the grid of \code{standAgeMap},
+e.g., from \code{\link[=prepInputsFireYear]{prepInputsFireYear()}}}
 
 \item{startTime}{date of the last fire year to be considered (e.g., start of fire
 period counting backwards). If missing or earlier than 1950 (e.g., a simulation
