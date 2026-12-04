@@ -40,8 +40,12 @@ getOrUpdatePkg(c("Require", "SpaDES.project"), c("2.1.1", "1.2.0.9034")) # only 
   ## stopped after 30 min: the queue held .lidarCores as text, which makePSOCKcluster() took for a host name
   lidarBC_14f = list(elfs = c("14.3", "14.1"), dots = list(.steps = "lidarHoldout", .lidarCores = 4L),
                      workers = 2L),
-  ## 2026-12-03: lidarBC_14f again
+  ## 2026-12-03: lidarBC_14f again. 14.3 done (15 min, tile cache filled); 14.1 failed in 116 of 190 map
+  ## sheets: a tile's grid template passed to a worker was a file name in a temporary folder it could not find
   lidarBC_14g = list(elfs = c("14.3", "14.1"), dots = list(.steps = "lidarHoldout", .lidarCores = 4L),
+                     workers = 2L),
+  ## 2026-12-03: jobs carry extents, not rasters. 14.3 should be up to date; 14.1 reuses its cached sheets
+  lidarBC_14h = list(elfs = c("14.3", "14.1"), dots = list(.steps = "lidarHoldout", .lidarCores = 4L),
                      workers = 2L)
 )
 

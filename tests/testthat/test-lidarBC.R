@@ -114,3 +114,20 @@ test_that(".lidarTilesOver drops tiles just outside a large grid that its outlin
   expect_equal(nrow(kept), 1L)
   expect_no_error(terra::crop(rtm, terra::project(terra::buffer(kept, 20), lcc), snap = "out"))
 })
+
+test_that(".lidarJobs holds no raster: each job can go to another R process without its files", {
+  skip_if_not_installed("terra")
+  tiles <- terra::vect(c("POLYGON ((0 0, 40 0, 40 40, 0 40, 0 0))", "POLYGON ((40 0, 80 0, 80 40, 40 40, 40 0))"),
+                       crs = "EPSG:3153")
+  tiles$map_tile <- c("092A001111", "092A002111"); tiles$startdate <- c("20230701", "20240701")
+  tiles$objstore <- c("https://x/t1.zip", "https://x/t2.zip")
+  ## the grid in a temporary file, as terra makes for a large one
+  rtm <- terra::writeRaster(terra::rast(nrows = 1, ncols = 2, xmin = 0, xmax = 80, ymin = 0, ymax = 40, crs = "EPSG:3153",
+                                        vals = 1:2), tempfile(fileext = ".tif"))
+  jobs <- forestInputs:::.lidarJobs(tiles, rtm, tempdir(), NULL)
+  expect_length(jobs, 2L)
+  classes <- unlist(rapply(jobs, function(x) class(x)[1], how = "unlist"))
+  expect_false(any(grepl("SpatRaster", classes)))
+  ## the first tile with its 20 m margin reaches into the second 40 m cell
+  expect_equal(unname(jobs[[1]]$to[[1]]), c(0, 80, 0, 40))
+})

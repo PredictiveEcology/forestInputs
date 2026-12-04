@@ -53,19 +53,8 @@ prepInputsLidarBC <- function(rasterToMatch, destinationPath, metric = "chm_p95"
   tiles <- idx[idx$status %in% status & !is.na(idx$objstore) & nzchar(idx$objstore)]
   tiles <- .lidarTilesOver(tiles, rtm)
   if (!nrow(tiles)) return(NULL)
-  ## each tile's part of the grid: the cells whose centres are in the map tile (maskTo), so the parts
-  ## do not overlap; the cells averaged reach 20 m past it, as the metrics may
-  own <- terra::project(tiles, terra::crs(rtm))
-  parts <- terra::project(terra::buffer(tiles, 20), terra::crs(rtm))
-  sheet <- substr(tiles$map_tile, 1, 7)
-  message("LidarBC: ", nrow(tiles), " tiles in ", length(unique(sheet)), " map sheets over the grid")
-  ## one job per map sheet, in a form that can go to another R process (terra::wrap)
-  jobs <- lapply(split(seq_len(nrow(tiles)), sheet), function(ks) list(
-    dir = file.path(destinationPath, sheet[ks[1]]), urls = tiles$objstore[ks],
-    years = as.integer(substr(tiles$startdate[ks], 1, 4)),
-    ## the tile's part of the grid, as a template: constant values, as prepInputs() reads them
-    to = lapply(ks, function(k) terra::wrap(terra::init(terra::crop(terra::rast(rtm), parts[k], snap = "out"), 1L))),
-    own = terra::wrap(own[ks]), cachePath = cachePath))
+  jobs <- .lidarJobs(tiles, rtm, destinationPath, cachePath)
+  message("LidarBC: ", nrow(tiles), " tiles in ", length(jobs), " map sheets over the grid")
   shared <- getOption("reproducible.destinationPathShared")
   pieces <- if (cores > 1L) {
     ## new R processes, not forks: a fork of a process that has used curl or GDAL can wait forever
@@ -94,6 +83,23 @@ prepInputsLidarBC <- function(rasterToMatch, destinationPath, metric = "chm_p95"
   tiles[terra::relate(terra::project(terra::buffer(tiles, 20), terra::crs(rtm)), box, "intersects")[, 1]]
 }
 
+## One job per map sheet, in a form that can go to another R process: numbers, text and the tile outlines
+## (wrapped); no raster, as a wrapped raster in a temporary file is only its file name, which another process
+## may not find. Each tile's part of the grid is its extent on the grid (.lidarSheet() makes it): the cells
+## whose centres are in the map tile (`own`, maskTo), so the parts do not overlap, with the cells averaged
+## reaching 20 m past it, as the metrics may.
+.lidarJobs <- function(tiles, rtm, destinationPath, cachePath) {
+  own <- terra::project(tiles, terra::crs(rtm))
+  parts <- terra::project(terra::buffer(tiles, 20), terra::crs(rtm))
+  sheet <- substr(tiles$map_tile, 1, 7)
+  grid <- list(crs = terra::crs(rtm), res = terra::res(rtm), name = names(rtm)[1])
+  lapply(split(seq_len(nrow(tiles)), sheet), function(ks) list(
+    dir = file.path(destinationPath, sheet[ks[1]]), urls = tiles$objstore[ks],
+    years = as.integer(substr(tiles$startdate[ks], 1, 4)),
+    to = lapply(ks, function(k) as.vector(terra::ext(terra::crop(terra::rast(rtm), parts[k], snap = "out")))),
+    own = terra::wrap(own[ks]), grid = grid, cachePath = cachePath))
+}
+
 ## The tiles of one map sheet, each through one prepInputs() call: download the zip into the sheet's
 ## folder (once, into `shared`, if given), read the metric (.lidarCSM()), average it onto the tile's part
 ## of the grid and write that piece, the whole call under Cache(). Returns the pieces' files.
@@ -103,6 +109,12 @@ prepInputsLidarBC <- function(rasterToMatch, destinationPath, metric = "chm_p95"
     on.exit(options(old), add = TRUE)
   }
   own <- terra::unwrap(job$own)
+  ## the tile's part of the grid, as a template: constant values, as prepInputs() reads them
+  partOf <- function(e) {
+    r <- terra::init(terra::rast(terra::ext(e), crs = job$grid$crs, resolution = job$grid$res), 1L)
+    names(r) <- job$grid$name
+    r
+  }
   vapply(seq_along(job$urls), function(i) {
     u <- job$urls[i]
     out <- file.path(job$dir, sub("\\.zip$", paste0("_", metric, "_grid.tif"), basename(u)))
@@ -110,7 +122,7 @@ prepInputsLidarBC <- function(rasterToMatch, destinationPath, metric = "chm_p95"
                     ## "pkg::fn": prepInputs() finds it with getFromNamespace(), which reaches internal
                     ## functions; it does not parse ":::"
                     fun = "forestInputs::.lidarCSM", metric = metric, year = job$years[i],
-                    to = terra::unwrap(job$to[[i]]), maskTo = own[i], method = "average", writeTo = out,
+                    to = partOf(job$to[[i]]), maskTo = own[i], method = "average", writeTo = out,
                     ## one cache entry per tile, this one around the whole call: prepInputs()'s own caching
                     ## of the read saves no time here (0.56 vs 0.57 s a tile) and keeps a copy of each tile
                     useCache = FALSE, verbose = 0) |>
