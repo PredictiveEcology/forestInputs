@@ -1,33 +1,36 @@
-## Stand-age and species validation for every ELF, and the table of winning choices (strategies.csv) that the
-## "regionalBest" and "nationalBest" strategies read. One ELF per worker; each ELF's steps are skipped when
-## their outputs are up to date, so the script can be run again after a stop, or after validationStale()
-## names ELFs to redo.
+## Stand-age and species validation of one ELF (.task = "elf"), or the table of winning choices (strategies.csv)
+## that the "regionalBest" and "nationalBest" strategies read, from every ELF done so far (.task = "table").
+## Each ELF's steps are skipped when their outputs are up to date, so a job can be run again after a stop, or
+## after validationStale() names ELFs to redo.
 ##
-## Usage: Rscript global_standInputsValidation.R. To change a setting, define its dot first, e.g.
-##   .elfs <- c("14.1", "14.3"); .steps <- "lidarHoldout"; source("global_standInputsValidation.R")
-## (expt_standInputsValidation.R does this for each run). Folders come from setupProject()'s `paths`:
-## results in outputPath (one folder per ELF), ELF templates in inputPath, and one cache, cachePath
-## (reproducible.cachePath). packagePath is the libraries this R session was started with, so setupProject()
-## leaves them as they are: a run's own library of forestInputs stays first.
+## Jobs come from expt_standInputsValidation.R (SpaDES.project::experimentTmux()), which sets each job's dots and
+## sources this file. Alone: .ELF <- "14.3"; source("global_standInputsValidation.R").
+## Folders come from setupProject()'s `paths`: results in outputPath (one folder per ELF), ELF templates in
+## inputPath, and the project's one cache, cachePath (reproducible.cachePath).
 ## Local zones come from PredictiveEcology/localEcozones at commit 0e6afb3 (R/localEcozones.R, downloaded once),
 ## called as elf/zones.R called it; provinces from the same GADM file it uses.
 ## CASFRI results are private: they go under ~/mntFast/data/casfri/standInputsValidation/<ELF>/ only.
-suppressMessages({library(forestInputs); library(data.table); library(terra)})
 proj <- SpaDES.project::setupProject(
   defaultDots = list(
-    .elfs = character(),                                # ELFs to run; none: every ELF with a template
-    .steps = eval(formals(validateStandInputs)$steps), # steps of validateStandInputs() to run
-    .workers = 4L,                                      # ELFs run at once
+    .task = "elf",                                      # "elf": validate .ELF; "table": rebuild strategies.csv;
+                                                        # "setup": only install the packages (the expt does)
+    .ELF = NA_character_,                               # the ELF of an "elf" job
+    .steps = NA_character_,                             # steps of validateStandInputs(), comma-separated; NA: all
     .lidarShared = "~/mntFast/data/lidarbc/lidarbc_tiles", # BC lidar tiles, downloaded once for all ELFs
-    .lidarCores = 1L                                    # lidar map sheets at once, within each ELF
+    .lidarCores = 1L                                    # lidar map sheets at once (R processes), in the job
   ),
-  .elfs = .elfs, .steps = .steps, .workers = .workers, .lidarShared = .lidarShared, .lidarCores = .lidarCores,
+  .task = .task, .ELF = .ELF, .steps = .steps, .lidarShared = .lidarShared, .lidarCores = .lidarCores,
   paths = list(projectPath = "~/mntFast/outputs/standInputsValidation",
                outputPath = "~/mntFast/outputs/standInputsValidation",
                inputPath = "~/mntFast/inputs",              # <ELF>/biomass_<ELF>_1985_SCANFI.tif
-               cachePath = "~/mntFast/outputs/standInputsValidation/cache",
-               packagePath = .libPaths()),
-  packages = NULL, updateRprofile = FALSE, setLinuxBinaryRepo = FALSE
+               cachePath = "~/mntFast/outputs/standInputsValidation/cache"),
+  ## minimum versions only: raised when the code needs a newer one (expt_standInputsValidation.R installs)
+  packages = c("PredictiveEcology/forestInputs@validation (>= 0.0.1.9010)", # prepInputsLidarBC(), lidarHoldout
+               "PredictiveEcology/reproducible@development (>= 3.2.1.9090)",
+               "PredictiveEcology/SpaDES.project@development (>= 1.2.0.9034)", # experimentTmux() workers, devPackages
+               "JWTurn/hsaCEtool", "nanoparquet", "geodata", "data.table", "terra"),
+  require = c("forestInputs", "data.table", "terra"),
+  updateRprofile = FALSE
 )
 ## the data, by kind (not setupProject() paths)
 paths <- lapply(list(
@@ -42,20 +45,26 @@ paths <- lapply(list(
   out = proj$paths$outputPath
 ), path.expand)
 template <- function(E) file.path(paths$inputs, E, sprintf("biomass_%s_1985_SCANFI.tif", E))
-elfs <- proj$.elfs
-if (!length(elfs)) {
-  elfs <- list.dirs(paths$inputs, full.names = FALSE, recursive = FALSE)
-  elfs <- elfs[file.exists(template(elfs))]
-}
-cat(length(elfs), "ELFs:", elfs, "\n")
 
-## localEcozones at 0e6afb3, unchanged
-le <- file.path(paths$out, "localEcozones_0e6afb3.R")
-if (!file.exists(le))
-  utils::download.file("https://raw.githubusercontent.com/PredictiveEcology/localEcozones/0e6afb3/R/localEcozones.R",
-                       le, quiet = TRUE)
+if (identical(proj$.task, "setup")) {
+  message("packages set up in ", .libPaths()[1])
+} else if (identical(proj$.task, "table")) {
+  done <- file.path(paths$out, list.dirs(paths$out, full.names = FALSE, recursive = FALSE))
+  done <- done[file.exists(file.path(done, "results.rds"))]
+  st <- strategyTable(done)
+  fwrite(st, file.path(paths$out, "strategies.csv"))
+  message("strategies.csv: ", nrow(st), " rows from ", length(done), " ELFs")
+} else {
+  E <- proj$.ELF
+  if (is.na(E) || !file.exists(template(E))) stop("no template for ELF ", E, ": ", template(E))
 
-zonesFor <- function(E, d) {
+  ## localEcozones at 0e6afb3, unchanged
+  le <- file.path(paths$out, "localEcozones_0e6afb3.R")
+  if (!file.exists(le))
+    utils::download.file("https://raw.githubusercontent.com/PredictiveEcology/localEcozones/0e6afb3/R/localEcozones.R",
+                         le, quiet = TRUE)
+  d <- file.path(paths$out, E)
+  dir.create(d, showWarnings = FALSE)
   zf <- file.path(d, "localZones.tif"); pf <- file.path(d, "provinces.tif")
   tmpl <- rast(template(E))
   if (!file.exists(zf)) {
@@ -67,35 +76,23 @@ zonesFor <- function(E, d) {
     pv <- project(geodata::gadm("CAN", level = 1, path = paths$zonesData), crs(tmpl))
     writeRaster(rasterize(pv, tmpl, field = "NAME_1"), pf, overwrite = TRUE)
   }
-  list(zones = zf, provinces = pf)
-}
 
-runOne <- function(E) {
-  d <- file.path(paths$out, E)
-  dir.create(d, showWarnings = FALSE)
   log <- file(file.path(d, "validation.log"), open = "at")
   sink(log, type = "message"); sink(log, type = "output")
-  on.exit({ sink(type = "message"); sink(type = "output"); close(log) })
   t0 <- Sys.time()
   message("---- ", E, " started ", format(t0))
-  res <- tryCatch({
-    z <- zonesFor(E, d)
-    validateStandInputs(E, template(E), z$zones, d, destinationPath = paths$national,
-                        provinces = z$provinces, ntemsPath = paths$ntems, vriSource = paths$vri,
+  steps <- if (all(is.na(proj$.steps))) eval(formals(validateStandInputs)$steps) else
+    trimws(unlist(strsplit(proj$.steps, ",")))
+  res <- tryCatch(
+    validateStandInputs(E, template(E), zf, d, destinationPath = paths$national,
+                        provinces = pf, ntemsPath = paths$ntems, vriSource = paths$vri,
                         plotsPath = paths$plots, casfriFile = paths$casfri, privatePath = paths$private,
                         lidarPath = file.path(paths$inputs, E, "lidarbc"),
                         lidarShared = path.expand(proj$.lidarShared), lidarCores = proj$.lidarCores,
-                        steps = proj$.steps)
-  }, error = function(e) { message("ERROR ", E, ": ", conditionMessage(e)); NULL })
+                        steps = steps),
+    error = function(e) e)
   message("---- ", E, " finished in ", format(round(Sys.time() - t0, 1)))
-  if (is.null(res)) E else NULL
+  sink(type = "message"); sink(type = "output"); close(log)
+  ## the job fails (the queue marks it ERROR) if the ELF did; the details are in <ELF>/validation.log
+  if (inherits(res, "error")) stop(E, ": ", conditionMessage(res), " (see ", file.path(d, "validation.log"), ")")
 }
-
-failed <- unlist(parallel::mclapply(elfs, runOne, mc.cores = proj$.workers, mc.preschedule = FALSE))
-if (length(failed)) cat("failed (see <ELF>/validation.log):", failed, "\n")
-
-done <- file.path(paths$out, list.dirs(paths$out, full.names = FALSE, recursive = FALSE))
-done <- done[file.exists(file.path(done, "results.rds"))]
-st <- strategyTable(done)
-fwrite(st, file.path(paths$out, "strategies.csv"))
-cat("strategies.csv:", nrow(st), "rows from", length(done), "ELFs\n")
