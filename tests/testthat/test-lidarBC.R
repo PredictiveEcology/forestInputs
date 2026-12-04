@@ -145,4 +145,8 @@ test_that("prepInputsLidarBC skips a tile whose data lie outside its map tile", 
   rtm <- terra::rast(nrows = 1, ncols = 2, xmin = 0, xmax = 80, ymin = 0, ymax = 40, crs = "EPSG:3153")
   expect_message(a <- prepInputsLidarBC(rtm, file.path(d, "elf")), "t2.zip skipped")
   expect_equal(terra::values(a[["height"]], mat = FALSE), c(20, NA))
+  ## again with a shared folder, from which prepInputs() may read the zip without a copy in the caller's
+  expect_message(b <- prepInputsLidarBC(rtm, file.path(d, "elfB"), destinationPathShared = file.path(d, "shared")),
+                 "t2.zip skipped")
+  expect_equal(terra::values(b[["height"]], mat = FALSE), c(20, NA))
 })

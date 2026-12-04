@@ -131,8 +131,10 @@ prepInputsLidarBC <- function(rasterToMatch, destinationPath, metric = "chm_p95"
         Cache(cachePath = job$cachePath, .functionName = "prepInputsLidarBC_tile", verbose = 0),
       error = function(e) {
         ## a tile whose data lie outside its own map tile (e.g. 094A032231, about 14 km away) gives nothing
-        z <- file.path(job$dir, basename(u))
-        if (file.exists(z) && !.lidarDataInTile(z, own[i], metric)) {
+        ## where the zip is (the sheet's folder or only the shared one): preProcess() says, fetching it if needed
+        z <- preProcess(url = u, targetFile = basename(u), archive = NA, destinationPath = job$dir,
+                        verbose = 0)$targetFilePath
+        if (!.lidarDataInTile(z, own[i], metric)) {
           message("LidarBC: tile ", basename(u), " skipped: its data lie outside its map tile")
           return(NULL)
         }

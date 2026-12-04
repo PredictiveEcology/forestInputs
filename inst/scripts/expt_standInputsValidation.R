@@ -55,7 +55,12 @@ getOrUpdatePkg(c("Require", "SpaDES.project"), c("2.1.1", "1.2.0.9034")) # only 
   lidarBC_14i = list(elfs = c("14.3", "14.1"), dots = list(.steps = "lidarHoldout", .lidarCores = 4L),
                      workers = 2L),
   ## 2026-12-03: a tile whose data lie outside its map tile is skipped
+  ## 14.3 up to date; 14.1 (4 min, 189 sheets from the cache) failed on 094A032231 again: the check looked for
+  ## the zip in the sheet's folder, and prepInputs() had read it from the shared folder only
   lidarBC_14j = list(elfs = c("14.3", "14.1"), dots = list(.steps = "lidarHoldout", .lidarCores = 4L),
+                     workers = 2L),
+  ## 2026-12-03: the check finds the zip through preProcess()
+  lidarBC_14k = list(elfs = c("14.3", "14.1"), dots = list(.steps = "lidarHoldout", .lidarCores = 4L),
                      workers = 2L)
 )
 
