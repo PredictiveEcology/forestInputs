@@ -10,6 +10,12 @@
 ## Run a campaign, inside tmux (workers are new panes of the current window):
 ##   .campaign <- "lidarBC_14f"; source("expt_standInputsValidation.R")
 ## Add a campaign for a new run; do not edit one that has run.
+## SpaDES.project and Require, before anything uses them
+repos <- c("https://predictiveecology.r-universe.dev", "https://cloud.r-project.org")
+if (!exists("getOrUpdatePkg"))
+  source("https://raw.githubusercontent.com/PredictiveEcology/pemisc/refs/heads/development/R/getOrUpdatePkg.R")
+getOrUpdatePkg(c("Require", "SpaDES.project"), c("2.1.1", "1.2.0.9034")) # only install/update if required
+
 .global <- "~/GitHub/worktrees/forestInputs-validation/inst/scripts/global_standInputsValidation.R"
 .out <- "~/mntFast/outputs/standInputsValidation" # the global script's outputPath
 .devPackages <- c("PredictiveEcology/forestInputs@validation (HEAD)",
@@ -38,13 +44,14 @@ if (!exists(".campaign", inherits = FALSE) || !.campaign %in% names(.campaigns))
   stop("set .campaign to one of: ", paste(names(.campaigns), collapse = ", "))
 cmp <- .campaigns[[.campaign]]
 
-## the project library: the global script's own setupProject() installs its packages (.task = "setup")
-.task <- "setup"; source(path.expand(.global)); rm(.task)
+## install the packages once, here, so the workers only read the library
+outs <- SpaDES.project::preRunSetupProject(file = path.expand(.global), upTo = "params")
 
 dots <- as.data.frame(lapply(cmp$dots, function(x) paste(x, collapse = ",")))
 df <- rbind(
   data.frame(.task = "elf", .ELF = cmp$elfs, dots, .group = "elf", .after = "", .afterType = "afterok"),
   data.frame(.task = "table", .ELF = NA_character_, dots, .group = "table", .after = "elf", .afterType = "afterany"))
+if (!nzchar(Sys.getenv("TMUX"))) stop("Run expt_standInputsValidation.R inside tmux")
 dir.create(file.path(path.expand(.out), "queues"), showWarnings = FALSE)
 SpaDES.project::experimentTmux(
   df = df,

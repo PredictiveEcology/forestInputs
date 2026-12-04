@@ -10,10 +10,14 @@
 ## Local zones come from PredictiveEcology/localEcozones at commit 0e6afb3 (R/localEcozones.R, downloaded once),
 ## called as elf/zones.R called it; provinces from the same GADM file it uses.
 ## CASFRI results are private: they go under ~/mntFast/data/casfri/standInputsValidation/<ELF>/ only.
+repos <- c("https://predictiveecology.r-universe.dev", "https://cloud.r-project.org")
+if (!exists("getOrUpdatePkg"))
+  source("https://raw.githubusercontent.com/PredictiveEcology/pemisc/refs/heads/development/R/getOrUpdatePkg.R")
+getOrUpdatePkg(c("Require", "SpaDES.project"), c("2.1.1", "1.2.0.9034")) # only install/update if required
+
 proj <- SpaDES.project::setupProject(
   defaultDots = list(
-    .task = "elf",                                      # "elf": validate .ELF; "table": rebuild strategies.csv;
-                                                        # "setup": only install the packages (the expt does)
+    .task = "elf",                                      # "elf": validate .ELF; "table": rebuild strategies.csv
     .ELF = NA_character_,                               # the ELF of an "elf" job
     .steps = NA_character_,                             # steps of validateStandInputs(), comma-separated; NA: all
     .lidarShared = "~/mntFast/data/lidarbc/lidarbc_tiles", # BC lidar tiles, downloaded once for all ELFs
@@ -24,10 +28,10 @@ proj <- SpaDES.project::setupProject(
                outputPath = "~/mntFast/outputs/standInputsValidation",
                inputPath = "~/mntFast/inputs",              # <ELF>/biomass_<ELF>_1985_SCANFI.tif
                cachePath = "~/mntFast/outputs/standInputsValidation/cache"),
-  ## minimum versions only: raised when the code needs a newer one (expt_standInputsValidation.R installs)
+  ## minimum versions only: raised when the code needs a newer one (expt_standInputsValidation.R installs them,
+  ## preRunSetupProject())
   packages = c("PredictiveEcology/forestInputs@validation (>= 0.0.1.9010)", # prepInputsLidarBC(), lidarHoldout
                "PredictiveEcology/reproducible@development (>= 3.2.1.9090)",
-               "PredictiveEcology/SpaDES.project@development (>= 1.2.0.9034)", # experimentTmux() workers, devPackages
                "JWTurn/hsaCEtool", "nanoparquet", "geodata", "data.table", "terra"),
   require = c("forestInputs", "data.table", "terra"),
   updateRprofile = FALSE
@@ -46,9 +50,7 @@ paths <- lapply(list(
 ), path.expand)
 template <- function(E) file.path(paths$inputs, E, sprintf("biomass_%s_1985_SCANFI.tif", E))
 
-if (identical(proj$.task, "setup")) {
-  message("packages set up in ", .libPaths()[1])
-} else if (identical(proj$.task, "table")) {
+if (identical(proj$.task, "table")) {
   done <- file.path(paths$out, list.dirs(paths$out, full.names = FALSE, recursive = FALSE))
   done <- done[file.exists(file.path(done, "results.rds"))]
   st <- strategyTable(done)
