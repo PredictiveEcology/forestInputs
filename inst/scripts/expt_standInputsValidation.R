@@ -80,8 +80,14 @@ getOrUpdatePkg(c("Require", "SpaDES.project"), c("2.1.1", "1.2.0.9034")) # only 
   lidarBC_14o = list(elfs = c("14.3", "14.1"), dots = list(.steps = "lidarHoldout", .lidarCores = 4L),
                      workers = 2L),
   ## 2026-12-03: the same again, to show that a rerun does nothing
+  ## done: whole launch 40 s, both ELFs "lidarHoldout up to date"
   lidarBC_14p = list(elfs = c("14.3", "14.1"), dots = list(.steps = "lidarHoldout", .lidarCores = 4L),
-                     workers = 2L)
+                     workers = 2L),
+  ## 2026-12-04: the lidar held-out test for every ELF with BC's VRI (14.3 and 14.1 up to date); an ELF with no
+  ## lidar tile skips the step
+  lidarBC_allBC = list(elfs = c("14.3", "14.1", "14.2", "14.4", "13.1", "13.2.1", "13.2.2", "12.3", "12.1_2",
+                                "10.2.1", "10.3.1_2", "9.1.1", "9.1.2", "9.2.1", "4.3"),
+                       dots = list(.steps = "lidarHoldout", .lidarCores = 6L), workers = 4L)
 )
 
 if (!exists(".campaign", inherits = FALSE) || !.campaign %in% names(.campaigns))
