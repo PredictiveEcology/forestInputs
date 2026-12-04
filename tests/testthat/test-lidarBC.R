@@ -89,7 +89,8 @@ test_that("prepInputsLidarBC with cores = 2 gives the same grid, in separate R p
   local_mocked_bindings(.input = function(name, field = "url", year = NULL) indexUrl)
   rtm <- terra::rast(nrows = 1, ncols = 2, xmin = 0, xmax = 80, ymin = 0, ymax = 40, crs = "EPSG:3153")
   one <- prepInputsLidarBC(rtm, file.path(d, "one"), cores = 1L)
-  two <- prepInputsLidarBC(rtm, file.path(d, "two"), cores = 2L)
+  ## as text, as a value from a queue can be: two R processes on this machine, not a host called "2"
+  two <- prepInputsLidarBC(rtm, file.path(d, "two"), cores = "2")
   expect_equal(terra::values(two, mat = FALSE), terra::values(one, mat = FALSE))
   expect_equal(terra::values(two[["year"]], mat = FALSE), c(2023, 2024))
 })

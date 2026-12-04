@@ -38,6 +38,9 @@ prepInputsLidarBC <- function(rasterToMatch, destinationPath, metric = "chm_p95"
                               destinationPathShared = NULL, cores = 1L, writeTo = NULL,
                               cachePath = getOption("reproducible.cachePath")) {
   rtm <- .asRast(rasterToMatch)
+  ## a number of workers: as text ("4", e.g. from a queue) min() below would compare it as text, and
+  ## makePSOCKcluster() would take the result for a host name
+  cores <- as.integer(cores)
   ## the pieces' paths go to GDAL (vrt()), which does not expand "~"
   destinationPath <- path.expand(destinationPath)
   if (!is.null(cachePath)) cachePath <- path.expand(cachePath)

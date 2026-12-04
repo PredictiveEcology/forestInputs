@@ -37,7 +37,11 @@ getOrUpdatePkg(c("Require", "SpaDES.project"), c("2.1.1", "1.2.0.9034")) # only 
 .campaigns <- list(
   ## 2026-12-03: the first campaign on experimentTmux: 14.3 and 14.1's lidar held-out test (up to date unless
   ## lidarBC_14e did not finish), then strategies.csv
+  ## stopped after 30 min: the queue held .lidarCores as text, which makePSOCKcluster() took for a host name
   lidarBC_14f = list(elfs = c("14.3", "14.1"), dots = list(.steps = "lidarHoldout", .lidarCores = 4L),
+                     workers = 2L),
+  ## 2026-12-03: lidarBC_14f again
+  lidarBC_14g = list(elfs = c("14.3", "14.1"), dots = list(.steps = "lidarHoldout", .lidarCores = 4L),
                      workers = 2L)
 )
 
@@ -48,7 +52,9 @@ cmp <- .campaigns[[.campaign]]
 ## install the packages once, here, so the workers only read the library
 outs <- SpaDES.project::preRunSetupProject(file = path.expand(.global), upTo = "require") # paths, packages, require
 
-dots <- as.data.frame(lapply(cmp$dots, function(x) paste(x, collapse = ",")))
+## one value per queue cell: a vector (e.g. several steps) as one comma-separated string; a single value keeps
+## its type (a number stays a number)
+dots <- as.data.frame(lapply(cmp$dots, function(x) if (length(x) > 1L) paste(x, collapse = ",") else x))
 df <- rbind(
   data.frame(.task = "elf", .ELF = cmp$elfs, dots, .group = "elf", .after = "", .afterType = "afterok"),
   data.frame(.task = "table", .ELF = NA_character_, dots, .group = "table", .after = "elf", .afterType = "afterany"))
