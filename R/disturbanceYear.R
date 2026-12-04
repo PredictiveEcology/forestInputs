@@ -70,14 +70,17 @@
 #' @param ntemsURL folder of the NTEMS zip archives, or `NULL` for `.tif` files already in `destinationPath`.
 #' @param ntemsFiles the NTEMS wildfire and harvest year products (file names without extension), named `fire`
 #'   and `harvest`.
-#' @param polygonAgreement from `canladStart`, also count NFDB and NBAC polygons of the same year that both cover
+#' @param polygonAgreement from `polygonAgreementFrom`, also count NFDB and NBAC polygons of the same year that both cover
 #'   a pixel, when `"NFDB"`, `"NBAC"` and a Landsat record (`"CanLaD"` or `"NTEMS"`) are in `sources`. `FALSE`
 #'   with `sources = c("NFDB", "NBAC", "CanLaD")` gives the rule of LandR 1.2.0.9067.
 #' @param minFraction share of a pixel's CanLaD, NTEMS or Pre-CanLaD cells that must be disturbed.
 #' @param byYear `TRUE` returns every disturbance, not only the last (for a time since disturbance that ages
 #'   between data years, e.g. fireSense's `youngAge`).
 #' @param polygonsBefore before this year an NFDB polygon counts even where Pre-CanLaD sees no disturbance.
-#'   `1950` (or `earliestYear`) counts Pre-CanLaD alone from 1950.
+#'   `1950` (or `earliestYear`) counts Pre-CanLaD alone from 1950; `canladStart` (1985) counts NFDB polygons
+#'   through 1984.
+#' @param polygonAgreementFrom the first year of `polygonAgreement` (default `canladStart`). `1972` (NBAC's
+#'   first year) also counts, in 1972-1984, a fire both polygon sets map where Pre-CanLaD saw none.
 #' @param prescribed keep prescribed burns in NFDB and NBAC (`FALSE`: drop them).
 #' @param harvest where harvest comes from: `NULL` (all of `"CanLaD"`, `"NTEMS"` and `"PreCanLaD"` that are in
 #'   `sources`), any of those three (`character(0)` for none), or a layer of harvest years that replaces them:
@@ -106,7 +109,7 @@ prepInputsDisturbanceYear <- function(
     ntemsFiles = c(fire = sub("\\.tif$", "", .input("ntems_fire", "target_file")),
                    harvest = sub("\\.tif$", "", .input("ntems_harvest", "target_file"))),
     polygonAgreement = TRUE, minFraction = 0.5, byYear = FALSE, polygonsBefore = agreeFrom,
-    prescribed = FALSE, harvest = NULL, harvestField = "HARVEST_YEAR", unknownYear = 1955L, withType = FALSE) {
+    polygonAgreementFrom = canladStart, prescribed = FALSE, harvest = NULL, harvestField = "HARVEST_YEAR", unknownYear = 1955L, withType = FALSE) {
   latestYear <- as.integer(latestYear)
   landsatHarvest <- c("CanLaD", "NTEMS", "PreCanLaD")
   if (inherits(harvest, "sf")) harvest <- terra::vect(harvest)
@@ -182,7 +185,7 @@ prepInputsDisturbanceYear <- function(
     ntemsFire = ntems$fire, ntemsHarvest = if ("NTEMS" %in% harvestFrom) ntems$harvest else list(),
     harvest = userHarvest, sources = sources, polygonAgreement = polygonAgreement,
     canladStart = canladStart, agreeFrom = agreeFrom, earliestYear = earliestYear,
-    polygonsBefore = polygonsBefore, withType = withType)
+    polygonsBefore = polygonsBefore, polygonAgreementFrom = polygonAgreementFrom, withType = withType)
   if (isTRUE(byYear)) {
     inRTM <- which(!is.na(terra::values(rasterToMatch, mat = FALSE)))
     return(lapply(byYr, intersect, inRTM))
@@ -217,7 +220,8 @@ prepInputsDisturbanceYear <- function(
 disturbancesByYear <- function(latestYear, nfdb = list(), nbac = list(), canladFire = list(),
                                canladHarvest = list(), preCanladFire = list(), preCanladHarvest = list(),
                                ntemsFire = list(), ntemsHarvest = list(), sources = "all", polygonAgreement = TRUE, canladStart = 1985L, agreeFrom = 1972L, earliestYear = 1950L,
-                               harvest = list(), polygonsBefore = agreeFrom, withType = FALSE) {
+                               harvest = list(), polygonsBefore = agreeFrom, polygonAgreementFrom = canladStart,
+                               withType = FALSE) {
   sources <- .disturbanceSources(sources)
   out <- list()
   typ <- list(fire = list(), harvest = list())
@@ -296,7 +300,7 @@ disturbancesByYear <- function(latestYear, nfdb = list(), nbac = list(), canladF
   ## NFDB and NBAC agreeing, where neither Landsat record saw a disturbance within a year
   if (isTRUE(polygonAgreement) && bothPolys && length(landsat)) {
     for (y in sort(as.integer(intersect(names(nfdb), names(nbac))))) {
-      if (y < canladStart) next
+      if (y < polygonAgreementFrom) next
       pix <- intersect(get(nfdb, y), get(nbac, y))
       pix <- pix[!nearIn(pix, out, y)]
       if (length(pix)) add(pix, y)

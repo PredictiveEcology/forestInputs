@@ -5,8 +5,10 @@
 #' (`regionalBest`) or province and ecozone (`nationalBest`), and each choice tested, the winner.
 #'
 #' Choices (`quantity`):
-#' * `disturbanceRule`: `final` (the default of [prepInputsDisturbanceYear()]), `noPA`, `pb1950`,
-#'   `julie` (see [validateStandInputs()]); held-out canopy height, RMSE in metres.
+#' * `fireRule 1950-1971`, `fireRule 1972-1984`, `fireRule 1985 on`: which fire records count in that period,
+#'   as an expression over C CanLaD, T NTEMS, P Pre-CanLaD, N NFDB, B NBAC (`|` either, `&` both; default
+#'   `P|N`, `P`, `C|T|N&B`, the rule of [prepInputsDisturbanceYear()]); each scored with the other periods at
+#'   their default (see [validateStandInputs()]); held-out canopy height, RMSE in metres.
 #' * `vriEvents` (regional, BC): `off` or `on` (VRI harvests and burns as extra resets); same test.
 #' * `baseAge`: `S` SCANFI, `V` VRI, `VR` VRI where its photo is 2010 or later; measured ages of BC
 #'   ground plots, mean absolute error in years. National: SCANFI only (no other national choice was
@@ -64,6 +66,18 @@ strategyTable <- function(results) {
   win[]
 }
 
+## The disturbance-rule rows of a holdout table, one quantity per period ("fireRule 1985 on", ...): the default
+## rule and the rules that change that period, with `choice` that period's fire rule (e.g. "C|T"). `make(d,
+## quantity, default)` makes the rows of d without `choice`.
+.byPeriod <- function(h, make) {
+  data.table::rbindlist(lapply(names(.rulePeriods), function(p) {
+    d <- h[rule == "final" | startsWith(rule, paste0(p, ":"))]
+    if (!nrow(d)) return(NULL)
+    df <- .ruleText(.defaultRule[[p]])
+    make(d, paste("fireRule", .rulePeriods[[p]]), df)[, choice := data.table::fifelse(d$rule == "final", df, sub("^[^:]*:", "", d$rule))]
+  }))
+}
+
 ## One ELF's evidence rows: every choice tested in every region, with its score, difference from the default
 ## and interval, n, and the inputs used.
 .evidence <- function(r) {
@@ -87,8 +101,7 @@ strategyTable <- function(results) {
     common <- function(d, quantity, default) d[, list(strategy = "regionalBest", province, zone, zoneType, quantity = quantity,
       default = default, test = "held-out canopy height (NTEMS 2022)", metric = "RMSE (m)", better = "lower",
       score = rmse, diff, lo, hi, n = pixels, ELF = E, inputs = hIn, runDate = runDate)]
-    d <- hz[base == "S" & vriEv == "off"]
-    out$rule <- common(d, "disturbanceRule", "final")[, choice := d$rule]
+    out$rule <- .byPeriod(hz[base == "S" & vriEv == "off"], function(d, q, df) common(d, q, df))
     if (any(hz$vriEv == "on")) {
       d <- hz[rule == "final" & base == "S"]
       out$vri <- common(d, "vriEvents", "off")[, choice := d$vriEv]
@@ -107,9 +120,9 @@ strategyTable <- function(results) {
   if (!is.null(hp) && nrow(hp)) {
     hp <- hp[province != "none"]
     ez <- paste0("ecozone ", r$ecozone)
-    out$national <- hp[, list(strategy = "nationalBest", province = .abbrev(province), zone = ez, zoneType = "ecozone",
-      quantity = "disturbanceRule", choice = rule, default = "final", test = "held-out canopy height (NTEMS 2022)",
-      metric = "RMSE (m)", better = "lower", score = rmse, diff, lo, hi, n = pixels, ELF = E, inputs = hIn, runDate = runDate)]
+    out$national <- .byPeriod(hp, function(d, q, df) d[, list(strategy = "nationalBest", province = .abbrev(province),
+      zone = ez, zoneType = "ecozone", quantity = q, default = df, test = "held-out canopy height (NTEMS 2022)",
+      metric = "RMSE (m)", better = "lower", score = rmse, diff, lo, hi, n = pixels, ELF = E, inputs = hIn, runDate = runDate)])
     p <- unique(.abbrev(hp$province))
     out$nationalFixed <- data.table::rbindlist(lapply(list(c("baseAge", "S"), c("species", "SCANFI")), function(q)
       data.table::data.table(strategy = "nationalBest", province = p, zone = ez, zoneType = "ecozone", quantity = q[1],

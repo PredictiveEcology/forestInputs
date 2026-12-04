@@ -33,8 +33,9 @@ proj <- SpaDES.project::setupProject(
   updateRprofile = FALSE,
   ## minimum versions only: raised when the code needs a newer one (expt_standInputsValidation.R installs them,
   ## preRunSetupProject())
-  packages = c("PredictiveEcology/forestInputs@validation (>= 0.0.1.9011)", # 9011: lidar jobs carry extents
-               "PredictiveEcology/reproducible@development (>= 3.2.1.9090)",
+  packages = c("PredictiveEcology/forestInputs@validation (>= 0.0.1.9012)", # 9012: fire rules period by period
+               "PredictiveEcology/reproducible@development (>= 3.2.1.9092)",
+               "httr2", # reproducible downloads with retries through it; without it, one try (lidar tiles failed)
                "JWTurn/hsaCEtool", "nanoparquet", "geodata", "data.table", "terra"),
   require = c("forestInputs", "data.table", "terra")
 )

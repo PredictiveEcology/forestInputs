@@ -29,13 +29,16 @@
 #' @param destinationPathShared a folder shared by callers, where each tile is downloaded once (see
 #'   `reproducible.destinationPathShared` in [reproducible::reproducibleOptions()]); `NULL` for none.
 #' @param cores map sheets processed at once (each in its own R process).
+#' @param maskTo a `SpatRaster` (or file) whose non-`NA` cells are the area wanted (e.g. a study area's
+#'   template): tiles over none of them are not used, though they overlap `rasterToMatch`. `NULL`: all of
+#'   `rasterToMatch`.
 #' @param cachePath where each tile's piece is cached (the project's cache); it should last between runs.
 #' @param writeTo the file for the result; `NULL` leaves it in a temporary file.
 #' @return a `SpatRaster` on `rasterToMatch` with layers `height` (metres, `NA` where no tile) and
 #'   `year` (the year the tile was flown), or `NULL` when no tile overlaps.
 #' @export
 prepInputsLidarBC <- function(rasterToMatch, destinationPath, metric = "chm_p95", status = "faib_complete",
-                              destinationPathShared = NULL, cores = 1L, writeTo = NULL,
+                              destinationPathShared = NULL, cores = 1L, writeTo = NULL, maskTo = NULL,
                               cachePath = getOption("reproducible.cachePath")) {
   rtm <- .asRast(rasterToMatch)
   ## a number of workers: as text ("4", e.g. from a queue) min() below would compare it as text, and
@@ -51,7 +54,7 @@ prepInputsLidarBC <- function(rasterToMatch, destinationPath, metric = "chm_p95"
   idx <- prepInputs(url = .input("lidarbc_forest_index"), destinationPath = destinationPath,
                     fun = "terra::vect")
   tiles <- idx[idx$status %in% status & !is.na(idx$objstore) & nzchar(idx$objstore)]
-  tiles <- .lidarTilesOver(tiles, rtm)
+  tiles <- .lidarTilesOver(tiles, rtm, if (!is.null(maskTo)) .asRast(maskTo))
   if (!nrow(tiles)) return(NULL)
   jobs <- .lidarJobs(tiles, rtm, destinationPath, cachePath)
   message("LidarBC: ", nrow(tiles), " tiles in ", length(jobs), " map sheets over the grid")
@@ -86,12 +89,17 @@ prepInputsLidarBC <- function(rasterToMatch, destinationPath, metric = "chm_p95"
 ## The tiles of the index whose outline (with the 20 m margin) overlaps the grid. A first cut in the
 ## index's projection (fast: 130,000 tiles); then, in the grid's projection, the tiles that really overlap
 ## it: the grid's outline projected to BC Albers is not the grid, so the first cut keeps some that do not.
-.lidarTilesOver <- function(tiles, rtm) {
+## With `maskTo`, only the tiles over at least one of its non-NA cells (a study area is rarely its rectangle).
+.lidarTilesOver <- function(tiles, rtm, maskTo = NULL) {
   box <- terra::as.polygons(terra::ext(rtm), crs = terra::crs(rtm))
   area <- terra::buffer(terra::project(terra::densify(box, terra::res(rtm)[1] * 10), terra::crs(tiles)), 100)
   tiles <- tiles[terra::relate(tiles, area, "intersects")[, 1]]
   if (!nrow(tiles)) return(tiles)
-  tiles[terra::relate(terra::project(terra::buffer(tiles, 20), terra::crs(rtm)), box, "intersects")[, 1]]
+  tiles <- tiles[terra::relate(terra::project(terra::buffer(tiles, 20), terra::crs(rtm)), box, "intersects")[, 1]]
+  if (is.null(maskTo) || !nrow(tiles)) return(tiles)
+  has <- terra::extract(maskTo[[1]], terra::project(tiles, terra::crs(maskTo)), fun = function(x, ...) any(!is.na(x)),
+                        touches = TRUE, ID = FALSE)[[1]]
+  tiles[which(has %in% TRUE)]
 }
 
 ## One job per map sheet, in a form that can go to another R process: numbers, text and the tile outlines

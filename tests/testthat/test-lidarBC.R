@@ -115,6 +115,21 @@ test_that(".lidarTilesOver drops tiles just outside a large grid that its outlin
   expect_no_error(terra::crop(rtm, terra::project(terra::buffer(kept, 20), lcc), snap = "out"))
 })
 
+test_that(".lidarTilesOver with maskTo keeps only tiles over the study area's cells, not its rectangle", {
+  skip_if_not_installed("terra")
+  ## two tiles in a grid; the study area (non-NA cells of a 240 m template) covers only the first (ELF 12.3:
+  ## every tile over its rectangle lay outside its cells)
+  r <- terra::rast(terra::ext(0, 4800, 0, 2400), resolution = 240, crs = "EPSG:3153")
+  tiles <- terra::vect(c("POLYGON ((300 300, 1200 300, 1200 1200, 300 1200, 300 300))",
+                         "POLYGON ((3300 300, 4200 300, 4200 1200, 3300 1200, 3300 300))"), crs = "EPSG:3153")
+  m <- terra::init(r, NA_real_); m[1:10, 1:10] <- 1                       # the western half
+  expect_equal(nrow(forestInputs:::.lidarTilesOver(tiles, r)), 2L)
+  kept <- forestInputs:::.lidarTilesOver(tiles, r, m)
+  expect_equal(nrow(kept), 1L)
+  expect_equal(unname(terra::ext(kept)[1]), 300)
+  expect_equal(nrow(forestInputs:::.lidarTilesOver(tiles, r, terra::init(r, NA_real_))), 0L)
+})
+
 test_that(".lidarJobs holds no raster: each job can go to another R process without its files", {
   skip_if_not_installed("terra")
   tiles <- terra::vect(c("POLYGON ((0 0, 40 0, 40 40, 0 40, 0 0))", "POLYGON ((40 0, 80 0, 80 40, 40 40, 40 0))"),

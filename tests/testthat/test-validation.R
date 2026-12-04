@@ -8,18 +8,29 @@ tiny <- function() {
   list(tmpl = tmpl, fine = terra::rast(terra::ext(tmpl), resolution = 30, crs = terra::crs(tmpl)))
 }
 
-test_that("the rules tested are prepInputsDisturbanceYear() settings: polygon agreement and NFDB before 1972", {
+test_that("each rule changes one period's fire rule; the default is prepInputsDisturbanceYear()'s", {
+  ## pixel 1: NFDB 1960; 2: NFDB and NBAC 1990; 3: CanLaD fire 1995; 4: CanLaD fire 2000 and NTEMS 2001 (one fire,
+  ## dated 2001 by NTEMS as in disturbancesByYear()); 5: NFDB 1978 and NBAC 1979; 6: CanLaD harvest 2005; 7: Pre-CanLaD fire 1966, NFDB 1967
   ev <- data.table::data.table(
-    i =    c(1L,   2L,   2L,   3L,   4L,    4L),
-    year = c(1960L, 1990L, 1990L, 1995L, 2000L, 2000L),
-    frac = c(1,    1,    1,    0.6,  0.4,   0.75),
-    src =  c("N",  "N",  "B",  "C",  "CH",  "TH"))
-  last <- function(rule, f = 0.5) forestInputs:::.lastYear(forestInputs:::.ruleEvents(ev, rule, f, 2022L), 4L, 2022L)
-  expect_identical(last("final"), c(1960L, 1990L, 1995L, 2000L))  # NFDB before 1972; NFDB-NBAC agreement
-  expect_identical(last("noPA"), c(1960L, NA, 1995L, 2000L))
-  expect_identical(last("pb1950"), c(NA, 1990L, 1995L, 2000L))
-  expect_identical(last("julie"), c(NA, NA, 1995L, 2000L))
-  expect_identical(last("final", 0.75), c(1960L, 1990L, NA, 2000L)) # raster records need a share >= f
+    i =    c(1L,    2L,    2L,    3L,    4L,    4L,    5L,    5L,    6L,    7L,    7L),
+    year = c(1960L, 1990L, 1990L, 1995L, 2001L, 2001L, 1978L, 1979L, 2005L, 1966L, 1967L),
+    frac = c(1,     1,     1,     0.6,   0.75,  0.8,   1,     1,     0.6,   0.9,   1),
+    src =  c("N",   "N",   "B",   "C",   "C",   "T",   "N",   "B",   "CH",  "P",   "N"))
+  last <- function(rule, f = 0.5) forestInputs:::.lastYear(forestInputs:::.ruleEvents(ev, rule, f, 2022L), 7L, 2022L)
+  expect_identical(last("final"), c(1960L, 1990L, 1995L, 2001L, NA, 2005L, 1966L))
+  expect_identical(last("y1985:C|T"), c(1960L, NA, 1995L, 2001L, NA, 2005L, 1966L))     # no NFDB-NBAC agreement
+  expect_identical(last("y1985:T"), c(1960L, NA, NA, 2001L, NA, 2005L, 1966L))          # NTEMS fires alone
+  expect_identical(last("y1985:C&T"), c(1960L, NA, NA, 2001L, NA, 2005L, 1966L))        # both, within a year
+  expect_identical(last("y1985:none"), c(1960L, NA, NA, NA, NA, 2005L, 1966L))          # harvest still counts
+  expect_identical(last("y1950:P"), c(NA, 1990L, 1995L, 2001L, NA, 2005L, 1966L))       # 1950-1971: Pre-CanLaD alone
+  expect_identical(last("y1950:P&N"), c(NA, 1990L, 1995L, 2001L, NA, 2005L, 1966L))
+  expect_identical(last("y1950:N"), c(1960L, 1990L, 1995L, 2001L, NA, 2005L, 1967L))
+  expect_identical(last("y1972:N"), c(1960L, 1990L, 1995L, 2001L, 1978L, 2005L, 1966L)) # 1972-1984: NFDB alone
+  expect_identical(last("y1972:P|N&B"), c(1960L, 1990L, 1995L, 2001L, 1978L, 2005L, 1966L)) # agree within a year
+  expect_identical(last("final", 0.8), c(1960L, 1990L, NA, 2001L, NA, NA, 1966L))           # raster records need a share >= f (NTEMS alone)
+  rt <- forestInputs:::.ruleTable()
+  expect_identical(rt[rule == "y1985:C&T|N&B", fireRule], "(CanLaD and NTEMS) or (NFDB and NBAC)")
+  expect_identical(unique(rt$period), c("all", "1950-1971", "1972-1984", "1985 on"))
 })
 
 test_that("validationEvents gives each source's share of each pixel, and the polygon years", {
@@ -73,7 +84,7 @@ test_that("validationHoldout scores every rule on held-out blocks, by scheme, zo
   testthat::local_mocked_bindings(.remoteVersion = noRemote)
   out <- validationHoldout(x$tmpl, td, x$zones, scanfiAge2020 = x$scanfi, nBoot = 20L)
   sc <- data.table::fread(out[["scores"]])
-  expect_setequal(sc$rule, c("final", "noPA", "pb1950", "julie"))
+  expect_setequal(sc$rule, names(forestInputs:::.validationRules))
   expect_setequal(sc$scheme, c("regional", "national"))
   expect_true(all(sc$vriEv == "off" & sc$base == "S"))      # no VRI: national data only
   expect_equal(sc[rule == "final", diffVsBase], c(0, 0))
@@ -82,8 +93,25 @@ test_that("validationHoldout scores every rule on held-out blocks, by scheme, zo
   ps <- data.table::fread(out[["provinces"]])
   expect_identical(unique(ps$province), "all")
   expect_true(all(sc$ELF == "9.9"))
-  ## the made-up heights grow with time since fire, so any rule beats no disturbance; all rules agree here
-  expect_true(all(abs(sc$diffVsBase) < 1e-6))
+  ## the made-up heights grow with time since a CanLaD (1985 on) or Pre-CanLaD fire: no rule beats the default,
+  ## a rule that keeps those fires ties it, one that drops them loses
+  expect_true(all(sc$diffVsBase > -1e-6))
+  expect_true(all(abs(sc[rule %in% c("y1985:C|T", "y1985:C|T|N", "y1950:P", "y1972:P|N"), diffVsBase]) < 1e-6))
+  expect_true(all(sc[rule %in% c("y1985:none", "y1985:T", "y1972:none", "y1950:N"), diffVsBase] > 0))
+})
+
+test_that("validationHoldout gives no tables, not an error, when fewer than two blocks have forest and a height", {
+  td <- file.path(withr::local_tempdir(), "9.9")
+  dir.create(td)
+  x <- landscape(td)
+  ## a height (e.g. lidar) in one 10 km block only (ELF 12.3: none over its forest)
+  h <- terra::rast(file.path(td, "ntems_height.tif"))
+  h[terra::xFromCell(h, seq_len(terra::ncell(h))) > 9000 | terra::yFromCell(h, seq_len(terra::ncell(h))) < 21000] <- NA
+  terra::writeRaster(h, file.path(td, "oneBlock.tif"))
+  testthat::local_mocked_bindings(.remoteVersion = noRemote)
+  expect_message(out <- validationHoldout(x$tmpl, td, x$zones, scanfiAge2020 = x$scanfi, nBoot = 5L,
+                                          heightFile = file.path(td, "oneBlock.tif")), "no held-out test")
+  expect_null(out)
 })
 
 test_that("validateStandInputs skips a step whose inputs have not changed", {
@@ -133,10 +161,10 @@ test_that("the lidar step scores lidar height and NTEMS on the same pixels, once
 
 ## made-up results of two ELFs sharing a zone
 fakeResults <- function(E, d1, n1) {
-  hz <- data.table::data.table(rule = c("final", "noPA", "pb1950", "julie"), vriEv = "off", base = "S", province = "all",
+  hz <- data.table::data.table(rule = c("final", "y1985:C|T", "y1950:P", "y1950:N"), vriEv = "off", base = "S", province = "all",
                                zone = "BC_ESSF", pixels = n1, blocks = 10L, rmse = 6 + c(0, d1), diff = c(0, d1),
                                lo = c(0, d1 - 0.01), hi = c(0, d1 + 0.01), ELF = E)
-  hp <- data.table::data.table(province = "British Columbia", rule = c("final", "noPA", "pb1950", "julie"), pixels = n1,
+  hp <- data.table::data.table(province = "British Columbia", rule = c("final", "y1985:C|T", "y1950:P", "y1950:N"), pixels = n1,
                                blocks = 10L, rmse = 6 + c(0, d1), diff = c(0, d1), lo = c(0, d1 - 0.01), hi = c(0, d1 + 0.01), ELF = E)
   pa <- data.table::data.table(ELF = E, plots = c("PSP", "PSP", "PSP", "all", "all"), strategy = c("S", "V", "VR", "S", "V"),
                                visits = c(100L, 100L, 100L, 40L, 40L), MAE = c(40, 30, 35, 50, 30),
@@ -154,13 +182,15 @@ fakeResults <- function(E, d1, n1) {
 
 test_that("strategyTable picks a winner per region, pools ELFs, and keeps a default row where nothing was tested", {
   st <- strategyTable(list(fakeResults("14.3", c(0.04, -0.03, -0.02), 1000L), fakeResults("14.1", c(0.01, -0.04, -0.03), 3000L)))
-  rr <- st[strategy == "regionalBest" & zone == "BC_ESSF" & quantity == "disturbanceRule"]
-  expect_identical(rr$choice, "pb1950")
+  rr <- st[strategy == "regionalBest" & zone == "BC_ESSF" & quantity == "fireRule 1950-1971"]
+  expect_identical(rr$choice, "P")
   expect_equal(rr$diffVsDefault, round((-0.03 * 1000 + -0.04 * 3000) / 4000, 3))
   expect_identical(rr$n, 4000L)
   expect_identical(rr$ELF, "14.1;14.3")
   expect_identical(rr$province, "BC")
-  expect_identical(st[strategy == "nationalBest" & quantity == "disturbanceRule"]$zone, "ecozone 14")
+  ## each period is its own choice: 1985 on has only the default and C|T (worse), so the default stays
+  expect_identical(st[strategy == "regionalBest" & zone == "BC_ESSF" & quantity == "fireRule 1985 on"]$choice, "C|T|N&B")
+  expect_identical(unique(st[strategy == "nationalBest" & startsWith(quantity, "fireRule")]$zone), "ecozone 14")
   expect_identical(st[strategy == "regionalBest" & zone == "BC_ESSF" & quantity == "baseAge"]$choice, "V")
   expect_identical(st[strategy == "regionalBest" & zone == "*" & quantity == "baseAge"]$choice, "V")
   expect_identical(st[strategy == "regionalBest" & zone == "*" & quantity == "species"]$choice, "VRI")

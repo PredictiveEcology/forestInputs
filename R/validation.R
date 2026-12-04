@@ -26,9 +26,9 @@
 #'   `outputPath/lidarbc/`; and NTEMS height scored on the same pixels (`lidarbc/ntemsSamePixels/`), so the
 #'   two compare like with like. Only where `lidarPath` is given and lidar tiles overlap the ELF.
 #'
-#' The disturbance rules come from [disturbancesByYear()] with the settings of
-#' [prepInputsDisturbanceYear()]: `final` (the default), `noPA` (`polygonAgreement = FALSE`), `pb1950`
-#' (`polygonsBefore = 1950`) and `julie` (both). Base ages: `S` SCANFI, `V` VRI, `VR` VRI where its
+#' The disturbance rules: `final` (the rule of [prepInputsDisturbanceYear()]), and rules that each change
+#' which fire records count in one period (1950-1971, 1972-1984, 1985 on), keeping the default in the
+#' others: each record alone, none, and their combinations (see [validationHoldout()]). Base ages: `S` SCANFI, `V` VRI, `VR` VRI where its
 #' photo is 2010 or later, else SCANFI; `C` CASFRI (private step).
 #'
 #' @param elf the ELF's name, e.g. `"14.3"`.
@@ -110,7 +110,7 @@ validateStandInputs <- function(elf, templateRaster, zones, outputPath, destinat
   scanfi2020 <- .localInput("scanfi_age_v2", destinationPath, 2020L)
   run("holdout", list(tmplSig, info(file.path(outputPath, "events.rds")), recFiles(),
                       reproducible::.robustDigest(zr), if (!is.null(provinces)) reproducible::.robustDigest(.asRast(provinces)),
-                      info(scanfi2020)),
+                      info(scanfi2020), .validationRules),
       function() validationHoldout(tmpl, outputPath, zr, provinces, scanfi2020))
   if (!is.null(plotsPath))
     run("plots", list(tmplSig, info(file.path(outputPath, "events.rds")), recFiles(), reproducible::.robustDigest(zr),
@@ -123,7 +123,7 @@ validateStandInputs <- function(elf, templateRaster, zones, outputPath, destinat
     pd <- file.path(privatePath, elf)
     .mkdir(pd)
     run("inventoryHoldout", list(tmplSig, info(file.path(outputPath, c("events.rds", "ntems_height.tif"))),
-                                 reproducible::.robustDigest(zr), info(scanfi2020), info(casfriFile)),
+                                 reproducible::.robustDigest(zr), info(scanfi2020), info(casfriFile), .validationRules),
         function() {
           g <- validationCasfriGrid(tmpl, outputPath, casfriFile, privatePath)
           if (is.null(g)) return(NULL)
@@ -136,17 +136,20 @@ validateStandInputs <- function(elf, templateRaster, zones, outputPath, destinat
   lidarOut <- c("lidarbc", "lidarbc/ntemsSamePixels")
   if (!is.null(lidarPath))
     run("lidarHoldout", list(tmplSig, info(file.path(outputPath, c("events.rds", "ntems_height.tif"))), recFiles(),
-                             reproducible::.robustDigest(zr), info(scanfi2020), .input("lidarbc_forest_index"), lidarOut),
+                             reproducible::.robustDigest(zr), info(scanfi2020), .input("lidarbc_forest_index"), lidarOut,
+                             .validationRules),
         function() {
           g <- file.path(outputPath, "lidarbc_height.tif")
           h <- prepInputsLidarBC(file.path(outputPath, "ntems_height.tif"), lidarPath,
-                                 destinationPathShared = lidarShared, cores = lidarCores, writeTo = g)
+                                 destinationPathShared = lidarShared, cores = lidarCores, writeTo = g,
+                                 maskTo = tmpl)
           if (is.null(h)) return(NULL)
           yrs <- terra::freq(h[["year"]])
           Y <- as.integer(yrs$value[which.max(yrs$count)])
           message(elf, ": lidar flown ", paste(yrs$value, collapse = ", "), "; ages for ", Y)
           f <- validationHoldout(tmpl, outputPath, zr, provinces, scanfi2020, latestYear = Y,
                                  heightFile = g, writePath = file.path(outputPath, lidarOut[1]))
+          if (is.null(f)) return(NULL)
           ## NTEMS height on the same pixels, so the two heights judge the base ages on the same ground
           nt <- terra::mask(terra::rast(file.path(outputPath, "ntems_height.tif")), h[["height"]],
                             filename = file.path(outputPath, "lidarbc", "ntems_on_lidar.tif"), overwrite = TRUE,

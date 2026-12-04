@@ -12,6 +12,7 @@ prepInputsLidarBC(
   destinationPathShared = NULL,
   cores = 1L,
   writeTo = NULL,
+  maskTo = NULL,
   cachePath = getOption("reproducible.cachePath")
 )
 }
@@ -31,6 +32,10 @@ in any tile zip.}
 \item{cores}{map sheets processed at once (each in its own R process).}
 
 \item{writeTo}{the file for the result; \code{NULL} leaves it in a temporary file.}
+
+\item{maskTo}{a \code{SpatRaster} (or file) whose non-\code{NA} cells are the area wanted (e.g. a study area's
+template): tiles over none of them are not used, though they overlap \code{rasterToMatch}. \code{NULL}: all of
+\code{rasterToMatch}.}
 
 \item{cachePath}{where each tile's piece is cached (the project's cache); it should last between runs.}
 }

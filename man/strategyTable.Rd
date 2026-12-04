@@ -26,8 +26,10 @@ Combines the results of \code{\link[=validateStandInputs]{validateStandInputs()}
 \details{
 Choices (\code{quantity}):
 \itemize{
-\item \code{disturbanceRule}: \code{final} (the default of \code{\link[=prepInputsDisturbanceYear]{prepInputsDisturbanceYear()}}), \code{noPA}, \code{pb1950},
-\code{julie} (see \code{\link[=validateStandInputs]{validateStandInputs()}}); held-out canopy height, RMSE in metres.
+\item \verb{fireRule 1950-1971}, \verb{fireRule 1972-1984}, \verb{fireRule 1985 on}: which fire records count in that period,
+as an expression over C CanLaD, T NTEMS, P Pre-CanLaD, N NFDB, B NBAC (\code{|} either, \code{&} both; default
+\code{P|N}, \code{P}, \code{C|T|N&B}, the rule of \code{\link[=prepInputsDisturbanceYear]{prepInputsDisturbanceYear()}}); each scored with the other periods at
+their default (see \code{\link[=validateStandInputs]{validateStandInputs()}}); held-out canopy height, RMSE in metres.
 \item \code{vriEvents} (regional, BC): \code{off} or \code{on} (VRI harvests and burns as extra resets); same test.
 \item \code{baseAge}: \code{S} SCANFI, \code{V} VRI, \code{VR} VRI where its photo is 2010 or later; measured ages of BC
 ground plots, mean absolute error in years. National: SCANFI only (no other national choice was

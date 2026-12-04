@@ -184,9 +184,9 @@ The steps:
 two compare like with like. Only where \code{lidarPath} is given and lidar tiles overlap the ELF.
 }
 
-The disturbance rules come from \code{\link[=disturbancesByYear]{disturbancesByYear()}} with the settings of
-\code{\link[=prepInputsDisturbanceYear]{prepInputsDisturbanceYear()}}: \code{final} (the default), \code{noPA} (\code{polygonAgreement = FALSE}), \code{pb1950}
-(\code{polygonsBefore = 1950}) and \code{julie} (both). Base ages: \code{S} SCANFI, \code{V} VRI, \code{VR} VRI where its
+The disturbance rules: \code{final} (the rule of \code{\link[=prepInputsDisturbanceYear]{prepInputsDisturbanceYear()}}), and rules that each change
+which fire records count in one period (1950-1971, 1972-1984, 1985 on), keeping the default in the
+others: each record alone, none, and their combinations (see \code{\link[=validationHoldout]{validationHoldout()}}). Base ages: \code{S} SCANFI, \code{V} VRI, \code{VR} VRI where its
 photo is 2010 or later, else SCANFI; \code{C} CASFRI (private step).
 }
 \section{Functions}{
@@ -242,8 +242,9 @@ Pre-CanLaD fire and \code{PH} Pre-CanLaD harvest, \code{T} NTEMS fire and \code{
 
 \item \code{validationHoldout()}: which stand-age strategy best predicts canopy height (NTEMS 2022) on
 held-out 10 km blocks (half the blocks fit mean height by age bin, the other half score it).
-Factorial of the disturbance rule (\code{final}, the default of \code{\link[=prepInputsDisturbanceYear]{prepInputsDisturbanceYear()}}; \code{noPA}
-without NFDB-NBAC agreement; \code{pb1950} Pre-CanLaD alone before 1985; \code{julie} both), VRI disturbance
+Factorial of the disturbance rule (\code{final}, the default of \code{\link[=prepInputsDisturbanceYear]{prepInputsDisturbanceYear()}}, and rules
+that each change the fire rule of one period, 1950-1971, 1972-1984 or 1985 on, to one combination of
+the fire records; see \code{rule}, \code{period} and \code{fireRule} in the tables), VRI disturbance
 events (off, on) and base age where no event reset the stand (\code{S} SCANFI 2020 + 2; \code{V} VRI; \code{VR}
 VRI where its photo is 2010 or later). Height by age is fitted within each local zone (the
 regional scheme, all combinations) or within each province of the ELF (the national scheme,
@@ -255,6 +256,7 @@ province and zone), \code{holdout_provinces.csv} (national, by province) and \co
 \code{bases} adds base ages with holes, filled with SCANFI (e.g. \verb{list(C = <CASFRI origin raster>)}, from
 \code{\link[=validationCasfriGrid]{validationCasfriGrid()}}); \code{writePath} is where the tables go (a private folder for CASFRI).
 \code{heightFile} is the 30 m height raster scored (first layer; default NTEMS 2022 in \code{outputPath}), e.g.
-BC lidar from \code{\link[=prepInputsLidarBC]{prepInputsLidarBC()}} with \code{latestYear} the year it was flown.
+BC lidar from \code{\link[=prepInputsLidarBC]{prepInputsLidarBC()}} with \code{latestYear} the year it was flown. Returns \code{NULL} (no
+tables) when fewer than two blocks have forest with a height.
 
 }}

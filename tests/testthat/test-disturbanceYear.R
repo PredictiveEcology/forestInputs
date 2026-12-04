@@ -176,6 +176,16 @@ test_that("polygonsBefore: before it an NFDB polygon counts without Pre-CanLaD; 
   expect_identical(do.call(disturbancesByYear, c(args, polygonsBefore = 1972L)), do.call(disturbancesByYear, args))
 })
 
+test_that("polygonAgreementFrom = 1972: NFDB and NBAC agreeing count in 1972-1984 where Pre-CanLaD saw nothing", {
+  args <- list(latestYear = 2020L, nfdb = list(`1978` = c(1L, 2L), `1990` = 3L), nbac = list(`1978` = 1L, `1990` = 3L),
+               canladFire = list(`2010` = 4L))
+  expect_identical(lastDisturbanceYear(4, 2020L, do.call(disturbancesByYear, args)), c(NA, NA, 1990L, 2010L))
+  expect_identical(lastDisturbanceYear(4, 2020L, do.call(disturbancesByYear, c(args, polygonAgreementFrom = 1972L))),
+                   c(1978L, NA, 1990L, 2010L))               # pixel 2: NFDB alone still does not count
+  expect_identical(lastDisturbanceYear(4, 2020L, do.call(disturbancesByYear, c(args, polygonsBefore = 1985L))),
+                   c(1978L, 1978L, 1990L, 2010L))            # polygonsBefore = 1985: NFDB alone counts too
+})
+
 test_that("prescribed burns are dropped unless prescribed = TRUE", {
   d <- data.frame(YEAR = c(1940, 1990, 1990), PRESCRIBED = c(NA, "PB", ""))
   expect_identical(.keepFires(d, 1950), c(FALSE, FALSE, TRUE))

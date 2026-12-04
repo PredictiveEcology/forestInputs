@@ -32,6 +32,7 @@ prepInputsDisturbanceYear(
   minFraction = 0.5,
   byYear = FALSE,
   polygonsBefore = agreeFrom,
+  polygonAgreementFrom = canladStart,
   prescribed = FALSE,
   harvest = NULL,
   harvestField = "HARVEST_YEAR",
@@ -56,6 +57,7 @@ disturbancesByYear(
   earliestYear = 1950L,
   harvest = list(),
   polygonsBefore = agreeFrom,
+  polygonAgreementFrom = canladStart,
   withType = FALSE
 )
 
@@ -98,7 +100,7 @@ harvest (2 fire, 3 harvest, 4 insect).}
 \item{ntemsFiles}{the NTEMS wildfire and harvest year products (file names without extension), named \code{fire}
 and \code{harvest}.}
 
-\item{polygonAgreement}{from \code{canladStart}, also count NFDB and NBAC polygons of the same year that both cover
+\item{polygonAgreement}{from \code{polygonAgreementFrom}, also count NFDB and NBAC polygons of the same year that both cover
 a pixel, when \code{"NFDB"}, \code{"NBAC"} and a Landsat record (\code{"CanLaD"} or \code{"NTEMS"}) are in \code{sources}. \code{FALSE}
 with \code{sources = c("NFDB", "NBAC", "CanLaD")} gives the rule of LandR 1.2.0.9067.}
 
@@ -107,7 +109,11 @@ with \code{sources = c("NFDB", "NBAC", "CanLaD")} gives the rule of LandR 1.2.0.
 \item{byYear}{for \code{lastDisturbanceYear()}: a list named by year of pixels.}
 
 \item{polygonsBefore}{before this year an NFDB polygon counts even where Pre-CanLaD sees no disturbance.
-\code{1950} (or \code{earliestYear}) counts Pre-CanLaD alone from 1950.}
+\code{1950} (or \code{earliestYear}) counts Pre-CanLaD alone from 1950; \code{canladStart} (1985) counts NFDB polygons
+through 1984.}
+
+\item{polygonAgreementFrom}{the first year of \code{polygonAgreement} (default \code{canladStart}). \code{1972} (NBAC's
+first year) also counts, in 1972-1984, a fire both polygon sets map where Pre-CanLaD saw none.}
 
 \item{prescribed}{keep prescribed burns in NFDB and NBAC (\code{FALSE}: drop them).}
 

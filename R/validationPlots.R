@@ -137,8 +137,9 @@ validationPlots <- function(templateRaster, outputPath, zones, plotsPath, scanfi
   ## each visit's last rule disturbance at its pixel at or before its year (the query table is built outside
   ## d[], whose own column `i` would otherwise be taken for the visits' pixel)
   q <- data.table::data.table(i = vis$i, Y = vis$MEAS_YR)
+  ## pb1950: Pre-CanLaD alone in 1950-1971
   for (r in c("final", "pb1950")) {
-    d <- unique(.ruleEvents(ev, r, 0.5, latestYear)[i %in% vis$i])
+    d <- unique(.ruleEvents(ev, c(final = "final", pb1950 = "y1950:P")[[r]], 0.5, latestYear)[i %in% vis$i])
     last <- d[q, on = .(i, year <= Y), .(last = max(x.year)), by = .EACHI]$last
     vis[, (paste0("ev_", r)) := last]
   }

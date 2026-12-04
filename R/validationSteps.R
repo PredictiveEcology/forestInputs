@@ -125,32 +125,83 @@ validationEvents <- function(templateRaster, outputPath, destinationPath, nfdbUR
   f
 }
 
-## The rules tested, as prepInputsDisturbanceYear() settings (sources "all"):
-##   final   the default: NFDB-NBAC agreement from 1985, NFDB polygons also count before 1972
-##   noPA    without NFDB-NBAC agreement (polygonAgreement = FALSE)
-##   pb1950  Pre-CanLaD alone before 1985 (polygonsBefore = 1950)
-##   julie   both changes, the rule tested in the southern interior BC mountains (Turner 2026)
-.validationRules <- list(final = list(polygonAgreement = TRUE, polygonsBefore = 1972L),
-                         noPA = list(polygonAgreement = FALSE, polygonsBefore = 1972L),
-                         pb1950 = list(polygonAgreement = TRUE, polygonsBefore = 1950L),
-                         julie = list(polygonAgreement = FALSE, polygonsBefore = 1950L))
+## The rules tested. Each is a fire rule for each of three periods, an expression over the fire records: C
+## CanLaD (SCANFI's Landsat disturbance layer), T NTEMS, P Pre-CanLaD, N NFDB polygons, B NBAC polygons;
+## `|` either (one event when within a year of each other), `&` both (within a year); `none` no fire.
+## Harvest is the same in every rule: CanLaD or NTEMS from 1985, Pre-CanLaD before.
+## `final` is the default of prepInputsDisturbanceYear(); every other rule changes one period's fire rule and
+## keeps the default in the other two, so each period's choice is scored on its own.
+.rulePeriods <- c(y1950 = "1950-1971", y1972 = "1972-1984", y1985 = "1985 on")
+.periodYears <- list(y1950 = c(1950L, 1971L), y1972 = c(1972L, 1984L), y1985 = c(1985L, 9999L))
+.defaultRule <- list(y1950 = quote(P | N), y1972 = quote(P), y1985 = quote(C | T | N & B))
+.ruleAlternatives <- list(
+  y1950 = alist(none, P, N, P & N),
+  y1972 = alist(none, N, B, P | N, P | B, P | N & B),
+  y1985 = alist(none, C, T, N, B, C | T, C & T, C | T | N, C | T | B, C & T | N, C & T | B, C & T | N & B))
+.ruleText <- function(e) gsub(" ", "", paste(deparse(e), collapse = ""))
+.validationRules <- local({
+  out <- list(final = .defaultRule)
+  for (p in names(.ruleAlternatives)) for (e in .ruleAlternatives[[p]]) {
+    r <- .defaultRule; r[[p]] <- e
+    out[[paste0(p, ":", .ruleText(e))]] <- r
+  }
+  out
+})
 
-## Every disturbance a rule counts, from the events table: disturbancesByYear() on the pixels each source
-## flags (raster sources when their share is at least f). A data.table of i and year.
+#' The disturbance rules scored by validateStandInputs(): one row per rule, with the period it changes
+#' (`"all"` for the default, `final`) and that period's fire rule in words.
+#' @noRd
+.ruleTable <- function() {
+  nm <- c(C = "CanLaD", T = "NTEMS", P = "Pre-CanLaD", N = "NFDB", B = "NBAC", none = "no fire")
+  words <- function(e, top = TRUE) {
+    if (is.name(e)) return(nm[[as.character(e)]])
+    op <- as.character(e[[1]])
+    x <- paste(words(e[[2]], FALSE), if (op == "|") "or" else "and", words(e[[3]], FALSE))
+    if (!top && op == "&") paste0("(", x, ")") else x
+  }
+  rows <- lapply(names(.validationRules), function(r) {
+    if (r == "final") return(data.table::data.table(rule = r, period = "all", fireRule = "default"))
+    p <- sub(":.*", "", r)
+    data.table::data.table(rule = r, period = .rulePeriods[[p]], fireRule = words(.validationRules[[r]][[p]]))
+  })
+  data.table::rbindlist(rows)
+}
+
+## Every disturbance a rule counts, from the events table (raster records where their share of the pixel is at
+## least f), as a data.table of i and year. A CanLaD fire takes the year of an NFDB or NBAC polygon over the
+## pixel that year or the year before, else NTEMS's within a year, as in disturbancesByYear().
 .ruleEvents <- function(ev, rule, f, latestYear) {
   s <- .validationRules[[rule]]
-  has <- function(s, minFrac = 0) {
-    d <- ev[ev$src == s & ev$frac >= minFrac] # (s, not src: inside [] src is the column)
-    if (!nrow(d)) return(list())
-    lapply(split(d$i, d$year), function(x) sort(unique(x)))
+  get <- function(code, minFrac = f) unique(ev[ev$src == code & ev$frac >= minFrac, list(i, year)])
+  poly <- unique(rbind(get("N", 0), get("B", 0)))
+  Tf <- get("T"); C <- get("C")
+  if (nrow(C)) {
+    C[, row := .I]
+    yr <- rep(NA_integer_, nrow(C))
+    for (d in list(list(poly, 0L), list(poly, -1L), list(Tf, 0L), list(Tf, -1L), list(Tf, 1L))) {
+      hit <- C[d[[1]][, list(i, year = year - d[[2]])], on = c("i", "year"), nomatch = 0L]$row
+      hit <- unique(hit[is.na(yr[hit])])
+      yr[hit] <- C$year[hit] + d[[2]]
+    }
+    C[, year := data.table::fifelse(is.na(yr), year, yr)][, row := NULL]
   }
-  by <- disturbancesByYear(latestYear, nfdb = has("N"), nbac = has("B"), canladFire = has("C", f),
-                           canladHarvest = has("CH", f), preCanladFire = has("P", f),
-                           preCanladHarvest = has("PH", f), ntemsFire = has("T", f), ntemsHarvest = has("TH", f),
-                           polygonAgreement = s$polygonAgreement, polygonsBefore = s$polygonsBefore)
-  if (!length(by)) return(data.table::data.table(i = integer(), year = integer()))
-  data.table::data.table(i = unlist(by, use.names = FALSE),
-                         year = rep(as.integer(names(by)), lengths(by)))
+  near <- function(a, b) {
+    if (!nrow(a) || !nrow(b)) return(rep(FALSE, nrow(a)))
+    m <- b[, list(i, yb = year)][a[, list(i, year, row = .I)], on = "i", allow.cartesian = TRUE, nomatch = 0L]
+    seq_len(nrow(a)) %in% m[abs(yb - year) <= 1L, row]
+  }
+  ops <- list(`|` = function(a, b) unique(rbind(a, b[!near(b, a)])), `&` = function(a, b) unique(a[near(a, b)]))
+  src <- list(C = C, T = Tf, P = get("P"), N = get("N", 0), B = get("B", 0))
+  fire <- data.table::rbindlist(lapply(names(s), function(p) {
+    yy <- .periodYears[[p]]
+    env <- list2env(c(lapply(src, function(x) x[year >= yy[1] & year <= yy[2]]), ops,
+                      list(none = data.table::data.table(i = integer(), year = integer()))), parent = baseenv())
+    eval(s[[p]], env)
+  }))
+  CH <- get("CH"); TH <- get("TH")[year >= 1985L]
+  harvest <- rbind(CH, TH[!near(TH, CH)], get("PH")[year < 1985L])
+  out <- unique(rbind(fire, harvest))
+  out[year >= 1950L & year <= latestYear]
 }
 
 ## rows of a with a row of b on the same pixel within a year
@@ -196,8 +247,9 @@ validationEvents <- function(templateRaster, outputPath, destinationPath, nfdbUR
 
 #' @describeIn validateStandInputs which stand-age strategy best predicts canopy height (NTEMS 2022) on
 #'   held-out 10 km blocks (half the blocks fit mean height by age bin, the other half score it).
-#'   Factorial of the disturbance rule (`final`, the default of [prepInputsDisturbanceYear()]; `noPA`
-#'   without NFDB-NBAC agreement; `pb1950` Pre-CanLaD alone before 1985; `julie` both), VRI disturbance
+#'   Factorial of the disturbance rule (`final`, the default of [prepInputsDisturbanceYear()], and rules
+#'   that each change the fire rule of one period, 1950-1971, 1972-1984 or 1985 on, to one combination of
+#'   the fire records; see `rule`, `period` and `fireRule` in the tables), VRI disturbance
 #'   events (off, on) and base age where no event reset the stand (`S` SCANFI 2020 + 2; `V` VRI; `VR`
 #'   VRI where its photo is 2010 or later). Height by age is fitted within each local zone (the
 #'   regional scheme, all combinations) or within each province of the ELF (the national scheme,
@@ -209,7 +261,8 @@ validationEvents <- function(templateRaster, outputPath, destinationPath, nfdbUR
 #'   `bases` adds base ages with holes, filled with SCANFI (e.g. `list(C = <CASFRI origin raster>)`, from
 #'   [validationCasfriGrid()]); `writePath` is where the tables go (a private folder for CASFRI).
 #'   `heightFile` is the 30 m height raster scored (first layer; default NTEMS 2022 in `outputPath`), e.g.
-#'   BC lidar from [prepInputsLidarBC()] with `latestYear` the year it was flown.
+#'   BC lidar from [prepInputsLidarBC()] with `latestYear` the year it was flown. Returns `NULL` (no
+#'   tables) when fewer than two blocks have forest with a height.
 #' @export
 validationHoldout <- function(templateRaster, outputPath, zones, provinces = NULL, scanfiAge2020,
                               latestYear = 2022L, fs = c(0.25, 0.5, 0.75), nBoot = 200L, bases = list(),
@@ -264,6 +317,10 @@ validationHoldout <- function(templateRaster, outputPath, zones, provinces = NUL
   ## part of the ELF (lidar) could otherwise leave nothing to fit. Same order and seed as before, so a
   ## height everywhere (NTEMS) splits as it always has
   set.seed(1); ub <- unique(blk); ub <- ub[ub %in% blk[ok]]; train <- blk %in% sample(ub, length(ub) %/% 2L)
+  if (length(ub) < 2L) {
+    message(E, ": no held-out test: ", length(ub), " block(s) with forest and a height in ", basename(heightFile))
+    return(NULL)
+  }
   ageBin <- function(a) data.table::fifelse(is.na(a), "none", data.table::fifelse(
     a < 60, as.character(2L * (a %/% 2L)), as.character(10L * (a %/% 10L))))
   te <- which(ok & !train)
