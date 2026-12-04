@@ -65,7 +65,8 @@ prepInputsLidarBC <- function(rasterToMatch, destinationPath, metric = "chm_p95"
     parallel::clusterApplyLB(cl, jobs, function(job, metric, shared) forestInputs:::.lidarSheet(job, metric, shared),
                              metric = metric, shared = shared)
   } else lapply(jobs, .lidarSheet, metric = metric, shared = shared)
-  v <- terra::vrt(unlist(pieces, use.names = FALSE), set_names = TRUE)
+  pieces <- unlist(pieces, use.names = FALSE)
+  v <- terra::vrt(pieces[!is.na(pieces)], set_names = TRUE)
   out <- terra::extend(terra::crop(v, rtm, snap = "near"), rtm)
   names(out) <- c("height", "year")
   terra::writeRaster(out, if (is.null(writeTo)) tempfile(fileext = ".tif") else writeTo, overwrite = TRUE,
@@ -118,17 +119,34 @@ prepInputsLidarBC <- function(rasterToMatch, destinationPath, metric = "chm_p95"
   vapply(seq_along(job$urls), function(i) {
     u <- job$urls[i]
     out <- file.path(job$dir, sub("\\.zip$", paste0("_", metric, "_grid.tif"), basename(u)))
-    r <- prepInputs(url = u, targetFile = basename(u), archive = NA, destinationPath = job$dir,
-                    ## "pkg::fn": prepInputs() finds it with getFromNamespace(), which reaches internal
-                    ## functions; it does not parse ":::"
-                    fun = "forestInputs::.lidarCSM", metric = metric, year = job$years[i],
-                    to = partOf(job$to[[i]]), maskTo = own[i], method = "average", writeTo = out,
-                    ## one cache entry per tile, this one around the whole call: prepInputs()'s own caching
-                    ## of the read saves no time here (0.56 vs 0.57 s a tile) and keeps a copy of each tile
-                    useCache = FALSE, verbose = 0) |>
-      Cache(cachePath = job$cachePath, .functionName = "prepInputsLidarBC_tile", verbose = 0)
-    terra::sources(r)[1]
+    r <- tryCatch(
+      prepInputs(url = u, targetFile = basename(u), archive = NA, destinationPath = job$dir,
+                 ## "pkg::fn": prepInputs() finds it with getFromNamespace(), which reaches internal
+                 ## functions; it does not parse ":::"
+                 fun = "forestInputs::.lidarCSM", metric = metric, year = job$years[i],
+                 to = partOf(job$to[[i]]), maskTo = own[i], method = "average", writeTo = out,
+                 ## one cache entry per tile, this one around the whole call: prepInputs()'s own caching
+                 ## of the read saves no time here (0.56 vs 0.57 s a tile) and keeps a copy of each tile
+                 useCache = FALSE, verbose = 0) |>
+        Cache(cachePath = job$cachePath, .functionName = "prepInputsLidarBC_tile", verbose = 0),
+      error = function(e) {
+        ## a tile whose data lie outside its own map tile (e.g. 094A032231, about 14 km away) gives nothing
+        z <- file.path(job$dir, basename(u))
+        if (file.exists(z) && !.lidarDataInTile(z, own[i], metric)) {
+          message("LidarBC: tile ", basename(u), " skipped: its data lie outside its map tile")
+          return(NULL)
+        }
+        stop(e)
+      })
+    if (is.null(r)) NA_character_ else terra::sources(r)[1]
   }, "")
+}
+
+## Do a tile's data overlap its map tile (with the 20 m margin)?
+.lidarDataInTile <- function(zip, tile, metric) {
+  x <- .lidarCSM(zip, metric, 0L)
+  terra::relate(terra::project(terra::as.polygons(terra::ext(x), crs = terra::crs(x)), terra::crs(tile)),
+                terra::buffer(tile, 20), "intersects")[1, 1]
 }
 
 ## One metric of a tile's 20 m canopy structure metrics, read inside its zip, in memory (a few thousand

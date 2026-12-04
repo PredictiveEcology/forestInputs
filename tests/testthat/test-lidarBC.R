@@ -131,3 +131,18 @@ test_that(".lidarJobs holds no raster: each job can go to another R process with
   ## the first tile with its 20 m margin reaches into the second 40 m cell
   expect_equal(unname(jobs[[1]]$to[[1]]), c(0, 80, 0, 40))
 })
+
+test_that("prepInputsLidarBC skips a tile whose data lie outside its map tile", {
+  skip_if_not_installed("terra")
+  skip_if_not_installed("withr")
+  d <- withr::local_tempdir()
+  indexUrl <- .fakeServer(d)
+  ## t2's zip holds data 10 km away from its map tile, as LidarBC's 094A032231 does
+  srv <- file.path(d, "server"); file.remove(file.path(srv, "t2.zip"), file.path(srv, "t2_csm_1.tif"), file.path(srv, "t2_bem_chm_1.tif"))
+  .fakeTile(srv, "t2", terra::ext(10040, 10080, 0, 40), c(20, 60, 20, 60))
+  local_mocked_bindings(.input = function(name, field = "url", year = NULL) indexUrl)
+  withr::local_options(reproducible.cachePath = file.path(d, "cache"))
+  rtm <- terra::rast(nrows = 1, ncols = 2, xmin = 0, xmax = 80, ymin = 0, ymax = 40, crs = "EPSG:3153")
+  expect_message(a <- prepInputsLidarBC(rtm, file.path(d, "elf")), "t2.zip skipped")
+  expect_equal(terra::values(a[["height"]], mat = FALSE), c(20, NA))
+})

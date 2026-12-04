@@ -49,7 +49,13 @@ getOrUpdatePkg(c("Require", "SpaDES.project"), c("2.1.1", "1.2.0.9034")) # only 
   lidarBC_14h = list(elfs = c("14.3", "14.1"), dots = list(.steps = "lidarHoldout", .lidarCores = 4L),
                      workers = 2L),
   ## 2026-12-03: .Rprofile removed, updateRprofile = FALSE before `packages`
+  ## 14.3 up to date; 14.1 failed again in 116 sheets ("[mask] file does not exist", on a worker's temporary
+  ## file; not reproduced outside the campaign). Run outside it, 189 of 190 sheets then completed and were
+  ## cached; the last failed on tile 094A032231, whose data lie about 14 km from its map tile
   lidarBC_14i = list(elfs = c("14.3", "14.1"), dots = list(.steps = "lidarHoldout", .lidarCores = 4L),
+                     workers = 2L),
+  ## 2026-12-03: a tile whose data lie outside its map tile is skipped
+  lidarBC_14j = list(elfs = c("14.3", "14.1"), dots = list(.steps = "lidarHoldout", .lidarCores = 4L),
                      workers = 2L)
 )
 
