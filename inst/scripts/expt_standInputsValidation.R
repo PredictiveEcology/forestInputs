@@ -33,8 +33,12 @@ groups <- list(
   ## 2026-12-03: lidarBC_14b again, each tile reduced to the 30 m grid as it comes (one prepInputs() call per
   ## tile), map sheets on 4 workers per ELF. Replaces lidarBC_14b, stopped while 14.3 projected all its tiles
   ## at once (15 GB, over 1.5 h) and 14.1 had 1,878 of 9,438 tiles
+  ## 14.3 was "up to date": lidarBC_14b had finished it (commit d0787fc, all tiles projected at once; its grid
+  ## matches the per-tile one to 0.004 m on average). 14.1 failed: tiles just outside the grid were selected
   lidarBC_14c = list(commit = "c31e62d", .elfs = c("14.3", "14.1"), .steps = "lidarHoldout", .workers = 2L,
-                     .lidarCores = 4L)
+                     .lidarCores = 4L),
+  ## 2026-12-03: 14.1 with the tiles selected in the grid's own projection
+  lidarBC_14d = list(commit = "7c6375e", .elfs = "14.1", .steps = "lidarHoldout", .workers = 1L, .lidarCores = 8L)
 )
 
 if (!exists(".group", inherits = FALSE) || !.group %in% names(groups))
