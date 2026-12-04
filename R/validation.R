@@ -117,19 +117,22 @@ validateStandInputs <- function(elf, templateRaster, zones, outputPath, destinat
                       info(list.files(plotsPath, "\\.csv$", recursive = TRUE, full.names = TRUE))),
         function() validationPlots(tmpl, outputPath, zr, plotsPath, destinationPath))
   if (!is.null(casfriFile) && !is.null(privatePath))
-    run("inventory", list(info(file.path(outputPath, "plotAges_visits.csv")), info(casfriFile)),
+    run("inventory", list(info(file.path(outputPath, c("plotAges_visits.csv", "events.rds"))), info(casfriFile),
+                          .casfriBases),
         function() validationInventory(outputPath, casfriFile, privatePath, plotsPath))
   if (!is.null(casfriFile) && !is.null(privatePath)) {
     pd <- file.path(privatePath, elf)
     .mkdir(pd)
     run("inventoryHoldout", list(tmplSig, info(file.path(outputPath, c("events.rds", "ntems_height.tif"))),
-                                 reproducible::.robustDigest(zr), info(scanfi2020), info(casfriFile), .validationRules),
+                                 reproducible::.robustDigest(zr), info(scanfi2020), info(casfriFile), .validationRules,
+                                 .casfriBases),
         function() {
           g <- validationCasfriGrid(tmpl, outputPath, casfriFile, privatePath)
           if (is.null(g)) return(NULL)
+          cg <- terra::rast(g)
           f <- validationHoldout(tmpl, outputPath, zr, provinces, scanfi2020,
-                                 bases = list(C = terra::rast(g)[["origin"]]), writePath = pd)
-          c(g, f)
+                                 bases = .casfriBaseAges(cg), writePath = pd)
+          c(g, f, .casfriPhotoCoverage(cg, tmpl, file.path(pd, "casfri_photoYears.csv"), elf))
         }, doneDir = pd)
   }
   ## the tables the lidar step makes: part of its signature, so a step that should make more reruns once
@@ -330,7 +333,7 @@ utils::globalVariables(c(
   "C", "CASFRI", "CLSTR_ID", "EARLIEST_NONLOGGING_DIST_DATE", "EARLIEST_NONLOGGING_DIST_TYPE", "ELF", "FEATURE_ID", "FID",
   "HARVEST_DATE", "ID", "LandR", "MEAS_YR", "PROJECTED_DATE", "PROJ_AGE_1", "PROJ_AGE_ADJ", "REFERENCE_YEAR", "S", "S1km",
   "SAMPLE_SITE_PURPOSE_TYPE_CODE", "SCANFI", "SCANFI2025_okS", "SITE_IDENTIFIER", "SPECIES", "UTIL", "V", "V1km",
-  "VRI2025_okS", "X", "Y", "Yv", "base", "blk", "c_photo", "cas_id", "cl", "cls", "code", "cPhoto", "distT", "distY",
+  "VRI2025_okS", "X", "Y", "Yv", "base", "blk", "c_photo", "cas_id", "cClass", "CJ", "CR", "jc", "cl", "cls", "code", "cPhoto", "distT", "distY",
   "distYr", "diff", "ev_final", "fid", "frac", "group", "h", "harv", "harvYr", "hit", "hi", "i", "i.BC_ALBERS_X",
   "i.BC_ALBERS_Y", "i.BEC", "i.SPECIES", "i.X", "i.Y", "i.distT", "i.distY", "i.harv", "i.measAge", "i.origin",
   "i.p", "i.photo", "id.y", "inputs", "j240year", "j30year", "k", "kind", "l30year", "layer", "lo", "m",

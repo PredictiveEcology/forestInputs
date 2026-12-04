@@ -219,7 +219,9 @@ count as unknown and are listed in \code{plotSpecies_unmapped.csv}. Returns the 
 \code{NULL} (with a one-row \code{plotAges_scores.csv} of \code{visits = 0}) where there are no plots or no VRI.
 
 \item \code{validationInventory()}: CASFRI (harmonised provincial forest inventories) at the ground
-plots of \code{validationPlots()}: CASFRI's layer-1 origin as a base age beside SCANFI and VRI, its
+plots of \code{validationPlots()}: CASFRI's layer-1 origin as a base age beside SCANFI and VRI (\code{C};
+\code{CJ} reset by Landsat records after CASFRI's photo, \code{CR} only where its photo is 2010 or later, and
+\code{casfri_byPhoto.csv} by years from photo to visit, as CASFRI's inventories are of many vintages), its
 second layer's age against non-leading species, and its species composition against the plots'
 basal area. CASFRI is shared under data-sharing agreements: \code{casfriFile} is the private flat
 GeoPackage, everything is written only under \verb{privatePath/<ELF>/}, every table has

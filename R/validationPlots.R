@@ -464,7 +464,9 @@ validationPlots <- function(templateRaster, outputPath, zones, plotsPath, scanfi
 }
 
 #' @describeIn validateStandInputs CASFRI (harmonised provincial forest inventories) at the ground
-#'   plots of `validationPlots()`: CASFRI's layer-1 origin as a base age beside SCANFI and VRI, its
+#'   plots of `validationPlots()`: CASFRI's layer-1 origin as a base age beside SCANFI and VRI (`C`;
+#'   `CJ` reset by Landsat records after CASFRI's photo, `CR` only where its photo is 2010 or later, and
+#'   `casfri_byPhoto.csv` by years from photo to visit, as CASFRI's inventories are of many vintages), its
 #'   second layer's age against non-leading species, and its species composition against the plots'
 #'   basal area. CASFRI is shared under data-sharing agreements: `casfriFile` is the private flat
 #'   GeoPackage, everything is written only under `privatePath/<ELF>/`, every table has
@@ -497,17 +499,33 @@ validationInventory <- function(outputPath, casfriFile, privatePath, plotsPath, 
   vis <- site[vis, on = "SITE_IDENTIFIER"]
   vis[, `:=`(cPhoto = yr(stand_photo_year), oLo = yr(lyr1_origin_lower), oUp = yr(lyr1_origin_upper))]
   vis[, `:=`(C = MEAS_YR - (oLo + oUp) / 2, Clo = MEAS_YR - oLo, Cup = MEAS_YR - oUp)]
+  ## CASFRI's inventories are of many vintages. CJ: CASFRI reset by a Landsat fire or harvest record (240 m
+  ## pixel) after its photo and by the visit, as VRI's J240; CR: CASFRI only where its photo is 2010 or later,
+  ## else SCANFI (as VRI's VR). A polygon without a photo year cannot be reset (CJ = C there)
+  .casfriVintageAges(vis, readRDS(file.path(outputPath, "events.rds")))
   sv <- vis[!is.na(C) & !(oUp > MEAS_YR)]
   set.seed(5)
   grp <- c(list(all = seq_len(nrow(sv)), PSP = which(sv$type == "PSP"), `VRI phase 2` = which(sv$type != "PSP")),
            list(`CASFRI photo older than VRI 2025 photo` = which(sv$cPhoto < sv$photo)))
   grp <- grp[lengths(grp) >= 30]
   ages <- data.table::rbindlist(lapply(names(grp), function(g)
-    rbind(.scoreAges(sv[grp[[g]]], c("S", "V", "C", "Clo", "Cup"), "S", g, E, nBoot),
-          .scoreAges(sv[grp[[g]]], c("C"), "V", g, E, nBoot))))
+    rbind(.scoreAges(sv[grp[[g]]], c("S", "V", "C", "CJ", "CR", "Clo", "Cup"), "S", g, E, nBoot),
+          .scoreAges(sv[grp[[g]]], c("C", "CJ"), "V", g, E, nBoot))))
   ages <- .round2(ages)[, private := TRUE]
   files <- file.path(pd, "casfri_ages.csv")
   data.table::fwrite(ages, files)
+  ## by years from CASFRI's photo to the visit (and visits whose polygon has no photo year): how CASFRI's error
+  ## grows with its vintage, against SCANFI, VRI and CASFRI reset by later records
+  sv[, cClass := as.character(cut(MEAS_YR - cPhoto, c(-Inf, -1, 5, 10, 20, Inf),
+                                  c("<0 (visit before photo)", "0-5", "6-10", "11-20", ">20")))]
+  sv[is.na(cPhoto), cClass := "no photo year"]
+  byPhoto <- data.table::rbindlist(lapply(c("<0 (visit before photo)", "0-5", "6-10", "11-20", ">20", "no photo year"),
+    function(k) { x <- .scoreAges(sv[cClass == k], c("S", "V", "C", "CJ"), "S", "all", E, nBoot)
+                  if (!is.null(x)) x[, class := k]; x }))
+  if (nrow(byPhoto)) {
+    f3 <- file.path(pd, "casfri_byPhoto.csv")
+    data.table::fwrite(.round2(byPhoto)[, private := TRUE], f3); files <- c(files, f3)
+  }
   ## composition at one visit per site (closest to the CASFRI photo year): plot basal-area shares vs CASFRI
   ## species percentages, layer 1 and layers 1+2 weighted by crown closure, at LandR species and genus level
   xw <- .sppCrosswalk()[source == "BC"]
@@ -552,6 +570,19 @@ validationInventory <- function(outputPath, casfriFile, privatePath, plotsPath, 
   }
   message(E, ": CASFRI scored at ", nrow(sv), " visits (private results in ", pd, ")")
   files
+}
+
+## Adds CJ and CR to plot visits `vis` (columns i, MEAS_YR, cPhoto, C, S), by reference: CJ is C reset by
+## the last Landsat fire or harvest record (`ev`, share >= 0.5 of the 240 m pixel) after CASFRI's photo and by
+## the visit; CR is C where CASFRI's photo is 2010 or later, else S.
+.casfriVintageAges <- function(vis, ev) {
+  e5 <- unique(ev[src %in% c("P", "PH", "C", "CH", "T", "TH") & frac >= 0.5 & i %in% vis$i, .(i, year)])
+  q2 <- vis[, .(row = .I, i, cPhoto, Yv = MEAS_YR)]
+  m2 <- e5[q2, on = "i", allow.cartesian = TRUE, nomatch = 0][!is.na(cPhoto) & year > cPhoto & year <= Yv,
+                                                               .(y = max(year)), by = row]
+  vis[, jc := NA_integer_][m2$row, jc := m2$y]
+  vis[, `:=`(CJ = data.table::fifelse(is.na(jc), C, MEAS_YR - jc),
+             CR = data.table::fifelse(!is.na(cPhoto) & cPhoto >= 2010, C, S))][]
 }
 
 ## CASFRI species codes (CASFRI column of LandR::sppEquivalencies_CA) to LandR names, spruces lumped as in

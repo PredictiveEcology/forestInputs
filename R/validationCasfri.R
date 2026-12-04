@@ -41,3 +41,24 @@ validationCasfriGrid <- function(templateRaster, outputPath, casfriFile, private
   terra::writeRaster(res, out, overwrite = TRUE, gdal = c("COMPRESS=DEFLATE"))
   out
 }
+
+## The CASFRI base ages scored: `C` CASFRI's origin everywhere it has one; `CR` only where its photo is 2010 or
+## later (as VRI's `VR`): CASFRI's inventories are of many vintages, and an old one misses later stands. Both
+## have holes, filled with SCANFI. In the held-out test a fire or harvest record resets any base, so a
+## disturbance after an inventory's photo is counted whatever its vintage. Part of the steps' signatures.
+.casfriBases <- c(C = "origin", CR = "origin where photo >= 2010")
+.casfriBaseAges <- function(cg) list(C = cg[["origin"]], CR = terra::ifel(cg[["photo"]] >= 2010, cg[["origin"]], NA))
+
+## How much of CASFRI over the ELF's forest has a photo year, and how old: one private row
+.casfriPhotoCoverage <- function(cg, tmpl, file, E) {
+  fo <- .forest(tmpl)
+  o <- terra::values(cg[["origin"]], mat = FALSE)[fo]; ph <- terra::values(cg[["photo"]], mat = FALSE)[fo]
+  has <- !is.na(o)
+  q <- if (any(has & !is.na(ph))) stats::quantile(ph[has & !is.na(ph)], c(0.1, 0.5, 0.9), names = FALSE) else rep(NA, 3)
+  d <- data.table::data.table(ELF = E, forestPixels = length(fo), withOrigin = sum(has),
+                              shareWithPhoto = round(sum(!is.na(ph[has])) / max(1L, sum(has)), 3),
+                              sharePhoto2010on = round(sum(ph[has] >= 2010, na.rm = TRUE) / max(1L, sum(has)), 3),
+                              photoP10 = q[1], photoMedian = q[2], photoP90 = q[3], private = TRUE)
+  data.table::fwrite(d, file)
+  file
+}
