@@ -150,3 +150,29 @@ test_that("prepInputsLidarBC skips a tile whose data lie outside its map tile", 
                  "t2.zip skipped")
   expect_equal(terra::values(b[["height"]], mat = FALSE), c(20, NA))
 })
+
+test_that("prepInputsLidarBC's workers run the forestInputs of the caller, not one earlier on .libPaths()", {
+  skip_on_cran()
+  skip_if_not_installed("terra")
+  skip_if_not_installed("withr")
+  ## the workers load the installed forestInputs, which under devtools::load_all() is not this one
+  skip_if(isNamespaceLoaded("pkgload") && pkgload::is_dev_package("forestInputs"))
+  d <- withr::local_tempdir()
+  ## an older forestInputs first on the workers' startup library path (R_LIBS), as in an experimentTmux() job,
+  ## where the lidar workers ran the project library's older forestInputs
+  src <- file.path(d, "forestInputs"); dir.create(file.path(src, "R"), recursive = TRUE)
+  writeLines(c("Package: forestInputs", "Version: 0.0.0.1", "Title: Old", "Description: Old.", "License: GPL-3",
+               "Authors@R: person('a', 'b', role = c('aut', 'cre'), email = 'a@b.c')"), file.path(src, "DESCRIPTION"))
+  writeLines("export(.lidarSheet)", file.path(src, "NAMESPACE"))
+  writeLines(".lidarSheet <- function(...) stop('the old forestInputs ran')", file.path(src, "R", "old.R"))
+  old <- file.path(d, "oldLib"); dir.create(old)
+  expect_equal(system2(file.path(R.home("bin"), "R"), c("CMD", "INSTALL", "-l", shQuote(old), shQuote(src)),
+                       stdout = FALSE, stderr = FALSE), 0L)
+  withr::local_envvar(R_LIBS = paste(c(old, .libPaths()), collapse = .Platform$path.sep))
+  indexUrl <- .fakeServer(d)
+  local_mocked_bindings(.input = function(name, field = "url", year = NULL) indexUrl)
+  rtm <- terra::rast(nrows = 1, ncols = 2, xmin = 0, xmax = 80, ymin = 0, ymax = 40, crs = "EPSG:3153")
+  expect_message(two <- prepInputsLidarBC(rtm, file.path(d, "two"), cores = 2L),
+                 paste0("workers; forestInputs from ", find.package("forestInputs")))
+  expect_equal(terra::values(two[["height"]], mat = FALSE), c(20, 40))
+})

@@ -61,11 +61,19 @@ prepInputsLidarBC <- function(rasterToMatch, destinationPath, metric = "chm_p95"
     ## on a lock one of their threads held when it forked
     cl <- parallel::makePSOCKcluster(min(cores, length(jobs)))
     on.exit(parallel::stopCluster(cl), add = TRUE)
-    parallel::clusterCall(cl, function(lp) invisible(.libPaths(lp)), .libPaths())
+    ## The workers run the forestInputs this process runs, loaded from where it was loaded. The functions
+    ## sent to them are made in the global environment: one made here carries the forestInputs namespace,
+    ## which a worker then loads as it receives the function, from its own startup library path (in an
+    ## experimentTmux() job, the project library and its older forestInputs), before .libPaths() is set.
+    here <- dirname(getNamespaceInfo("forestInputs", "path"))
+    setLibs <- function(lp) invisible(.libPaths(lp))
+    runSheet <- function(job, metric, shared) forestInputs:::.lidarSheet(job, metric, shared)
+    whereFrom <- function() find.package("forestInputs")
+    environment(setLibs) <- environment(runSheet) <- environment(whereFrom) <- globalenv()
+    parallel::clusterCall(cl, setLibs, unique(c(here, .libPaths())))
     message("LidarBC: ", length(cl), " workers; forestInputs from ",
-            paste(unique(unlist(parallel::clusterCall(cl, function() find.package("forestInputs")))), collapse = ", "))
-    parallel::clusterApplyLB(cl, jobs, function(job, metric, shared) forestInputs:::.lidarSheet(job, metric, shared),
-                             metric = metric, shared = shared)
+            paste(unique(unlist(parallel::clusterCall(cl, whereFrom))), collapse = ", "))
+    parallel::clusterApplyLB(cl, jobs, runSheet, metric = metric, shared = shared)
   } else lapply(jobs, .lidarSheet, metric = metric, shared = shared)
   pieces <- unlist(pieces, use.names = FALSE)
   v <- terra::vrt(pieces[!is.na(pieces)], set_names = TRUE)
