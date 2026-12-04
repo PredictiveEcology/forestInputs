@@ -23,7 +23,8 @@
 #'   (CASFRI where it has a stand origin, SCANFI in its holes; private)
 #' * `lidarHoldout`: [prepInputsLidarBC()] then [validationHoldout()] with BC's lidar canopy height
 #'   (`lidarbc_height.tif`) in place of NTEMS height, for the year most of the lidar was flown; tables in
-#'   `outputPath/lidarbc/`. Only where `lidarPath` is given and lidar tiles overlap the ELF.
+#'   `outputPath/lidarbc/`; and NTEMS height scored on the same pixels (`lidarbc/ntemsSamePixels/`), so the
+#'   two compare like with like. Only where `lidarPath` is given and lidar tiles overlap the ELF.
 #'
 #' The disturbance rules come from [disturbancesByYear()] with the settings of
 #' [prepInputsDisturbanceYear()]: `final` (the default), `noPA` (`polygonAgreement = FALSE`), `pb1950`
@@ -131,9 +132,11 @@ validateStandInputs <- function(elf, templateRaster, zones, outputPath, destinat
           c(g, f)
         }, doneDir = pd)
   }
+  ## the tables the lidar step makes: part of its signature, so a step that should make more reruns once
+  lidarOut <- c("lidarbc", "lidarbc/ntemsSamePixels")
   if (!is.null(lidarPath))
     run("lidarHoldout", list(tmplSig, info(file.path(outputPath, c("events.rds", "ntems_height.tif"))), recFiles(),
-                             reproducible::.robustDigest(zr), info(scanfi2020), .input("lidarbc_forest_index")),
+                             reproducible::.robustDigest(zr), info(scanfi2020), .input("lidarbc_forest_index"), lidarOut),
         function() {
           g <- file.path(outputPath, "lidarbc_height.tif")
           h <- prepInputsLidarBC(file.path(outputPath, "ntems_height.tif"), lidarPath,
@@ -143,7 +146,14 @@ validateStandInputs <- function(elf, templateRaster, zones, outputPath, destinat
           Y <- as.integer(yrs$value[which.max(yrs$count)])
           message(elf, ": lidar flown ", paste(yrs$value, collapse = ", "), "; ages for ", Y)
           f <- validationHoldout(tmpl, outputPath, zr, provinces, scanfi2020, latestYear = Y,
-                                 heightFile = g, writePath = file.path(outputPath, "lidarbc"))
+                                 heightFile = g, writePath = file.path(outputPath, lidarOut[1]))
+          ## NTEMS height on the same pixels, so the two heights judge the base ages on the same ground
+          nt <- terra::mask(terra::rast(file.path(outputPath, "ntems_height.tif")), h[["height"]],
+                            filename = file.path(outputPath, "lidarbc", "ntems_on_lidar.tif"), overwrite = TRUE,
+                            wopt = list(gdal = "COMPRESS=DEFLATE"))
+          f <- c(f, terra::sources(nt), validationHoldout(tmpl, outputPath, zr, provinces, scanfi2020,
+                                                          heightFile = terra::sources(nt),
+                                                          writePath = file.path(outputPath, lidarOut[2])))
           .writeInputsUsed(file.path(outputPath, "lidarbc"), "lidarHoldout", "lidarbc_forest_index",
                            local = list(lidarbc_forest_index = lidarPath))
           c(g, f, file.path(outputPath, "lidarbc", "inputs_lidarHoldout.csv"))

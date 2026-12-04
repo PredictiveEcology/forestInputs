@@ -180,7 +180,8 @@ The steps:
 (CASFRI where it has a stand origin, SCANFI in its holes; private)
 \item \code{lidarHoldout}: \code{\link[=prepInputsLidarBC]{prepInputsLidarBC()}} then \code{\link[=validationHoldout]{validationHoldout()}} with BC's lidar canopy height
 (\code{lidarbc_height.tif}) in place of NTEMS height, for the year most of the lidar was flown; tables in
-\verb{outputPath/lidarbc/}. Only where \code{lidarPath} is given and lidar tiles overlap the ELF.
+\verb{outputPath/lidarbc/}; and NTEMS height scored on the same pixels (\verb{lidarbc/ntemsSamePixels/}), so the
+two compare like with like. Only where \code{lidarPath} is given and lidar tiles overlap the ELF.
 }
 
 The disturbance rules come from \code{\link[=disturbancesByYear]{disturbancesByYear()}} with the settings of

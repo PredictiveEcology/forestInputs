@@ -100,6 +100,37 @@ test_that("validateStandInputs skips a step whose inputs have not changed", {
   expect_error(validateStandInputs("9.8", x$tmpl, x$zones, td, destinationPath = root), "must end in")
 })
 
+test_that("the lidar step scores lidar height and NTEMS on the same pixels, once", {
+  root <- withr::local_tempdir()
+  td <- file.path(root, "9.9"); dir.create(td)
+  x <- landscape(td)
+  terra::writeRaster(x$scanfi, file.path(root, forestInputs:::.input("scanfi_age_v2", "target_file", 2020)))
+  testthat::local_mocked_bindings(.remoteVersion = noRemote)
+  ## "lidar" over the left third of the landscape: the NTEMS height plus noise, flown in 2024
+  calls <- 0L
+  testthat::local_mocked_bindings(prepInputsLidarBC = function(rasterToMatch, destinationPath, ..., writeTo) {
+    calls <<- calls + 1L
+    h <- terra::rast(rasterToMatch)
+    v <- terra::values(h, mat = FALSE) + stats::rnorm(terra::ncell(h), 0, 1)
+    v[terra::xFromCell(h, seq_len(terra::ncell(h))) > 10000] <- NA
+    h <- terra::setValues(h, v)
+    out <- c(h, terra::init(h, 2024L)); names(out) <- c("height", "year")
+    terra::writeRaster(terra::mask(out, h), writeTo, overwrite = TRUE)
+  })
+  run <- function() validateStandInputs("9.9", x$tmpl, x$zones, td, destinationPath = root, steps = "lidarHoldout",
+                                        lidarPath = file.path(root, "lidar"))
+  run()
+  expect_equal(calls, 1L)
+  lid <- data.table::fread(file.path(td, "lidarbc", "holdout_scores.csv"))
+  nts <- data.table::fread(file.path(td, "lidarbc", "ntemsSamePixels", "holdout_scores.csv"))
+  ## the same held-out pixels for both heights, a third of the landscape's
+  expect_equal(lid[rule == "final" & scheme == "national", pixels], nts[rule == "final" & scheme == "national", pixels])
+  expect_lt(nts[rule == "final" & scheme == "national", pixels], terra::ncell(x$tmpl) / 2)
+  ## a rerun with nothing changed does nothing
+  expect_message(run(), "lidarHoldout up to date")
+  expect_equal(calls, 1L)
+})
+
 ## made-up results of two ELFs sharing a zone
 fakeResults <- function(E, d1, n1) {
   hz <- data.table::data.table(rule = c("final", "noPA", "pb1950", "julie"), vriEv = "off", base = "S", province = "all",

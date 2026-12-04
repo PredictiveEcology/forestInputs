@@ -259,8 +259,11 @@ validationHoldout <- function(templateRaster, outputPath, zones, provinces = NUL
   }
   xy <- terra::xyFromCell(tmpl, fo)
   blk <- paste(floor(xy[, 1] / 10000), floor(xy[, 2] / 10000))
-  set.seed(1); ub <- unique(blk); train <- blk %in% sample(ub, length(ub) %/% 2L)
   ok <- !is.na(height)
+  ## half the blocks that have a height fit, the other half score. Only blocks with a height: a height over
+  ## part of the ELF (lidar) could otherwise leave nothing to fit. Same order and seed as before, so a
+  ## height everywhere (NTEMS) splits as it always has
+  set.seed(1); ub <- unique(blk); ub <- ub[ub %in% blk[ok]]; train <- blk %in% sample(ub, length(ub) %/% 2L)
   ageBin <- function(a) data.table::fifelse(is.na(a), "none", data.table::fifelse(
     a < 60, as.character(2L * (a %/% 2L)), as.character(10L * (a %/% 10L))))
   te <- which(ok & !train)
