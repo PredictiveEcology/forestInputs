@@ -138,7 +138,7 @@ prepInputsLidarBC <- function(rasterToMatch, destinationPath, metric = "chm_p95"
           message("LidarBC: tile ", basename(u), " skipped: its data lie outside its map tile")
           return(NULL)
         }
-        stop(e)
+        stop("LidarBC tile ", basename(u), ": ", conditionMessage(e), call. = FALSE)
       })
     if (is.null(r)) NA_character_ else terra::sources(r)[1]
   }, "")

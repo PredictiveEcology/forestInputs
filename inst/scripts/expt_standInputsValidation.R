@@ -65,8 +65,11 @@ getOrUpdatePkg(c("Require", "SpaDES.project"), c("2.1.1", "1.2.0.9034")) # only 
   lidarBC_14k = list(elfs = c("14.3", "14.1"), dots = list(.steps = "lidarHoldout", .lidarCores = 4L),
                      workers = 2L),
   ## 2026-12-03: the same, every 14.1 tile cached
+  ## the same failure: inside the campaign the cached tiles are recomputed, or the workers run other code
   lidarBC_14l = list(elfs = c("14.3", "14.1"), dots = list(.steps = "lidarHoldout", .lidarCores = 4L),
-                     workers = 2L)
+                     workers = 2L),
+  ## 2026-12-03: a tile's error names the tile
+  lidarBC_14m = list(elfs = "14.1", dots = list(.steps = "lidarHoldout", .lidarCores = 4L), workers = 1L)
 )
 
 if (!exists(".campaign", inherits = FALSE) || !.campaign %in% names(.campaigns))
