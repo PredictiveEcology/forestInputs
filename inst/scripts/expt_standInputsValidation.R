@@ -110,6 +110,8 @@ getOrUpdatePkg(c("Require", "SpaDES.project"), c("2.1.1", "1.2.0.9034")) # only 
              "5.3.2", "6.1.1", "6.1.2", "6.1.3", "6.2.1", "6.2.2", "6.2.3", "6.3.1", "6.3.2", "6.4", "6.5",
              "6.6.1", "6.6.2", "7.1", "8.1_2", "9.2.2", "9.2.3", "9.3"),
     dots = list(.steps = "holdout,lidarHoldout", .lidarCores = 3L), workers = 6L),
+  ## done 04:03 (5.5 h): 50 ELFs; 9.2.1 stopped at 00:03 to free memory (4 BC lidar jobs at once took 816 GB: each
+  ## job's 3 lidar workers used 150-270 GB). 9.1.1's lidar (7,589 tiles) took 5.4 h
   ## 2026-12-04, after rulesByPeriod_b: CASFRI (private) with its vintage: on the plots, CASFRI reset by Landsat
   ## records after its photo (CJ) and only from 2010 photos (CR), by years from photo to visit; in the held-out
   ## height test, CR beside C, the new fire rules, and the share of CASFRI with a photo year. lidarHoldout again: up
