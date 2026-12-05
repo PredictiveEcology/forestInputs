@@ -122,6 +122,16 @@ getOrUpdatePkg(c("Require", "SpaDES.project"), c("2.1.1", "1.2.0.9034")) # only 
              "15.2.2", "3.1.1_2", "4.1", "4.2.1", "4.2.2", "5.1.1", "5.1.2", "5.1.3", "5.2.1", "5.2.2", "5.3.1",
              "5.3.2", "6.1.1", "6.1.2", "6.1.3", "6.2.1", "6.2.2", "6.2.3", "6.3.1", "6.3.2", "6.4", "6.5",
              "6.6.1", "6.6.2", "7.1", "8.1_2", "9.2.2", "9.2.3", "9.3"),
+    dots = list(.steps = "inventory,inventoryHoldout,lidarHoldout", .lidarCores = 3L), workers = 6L),
+  ## 2026-12-05 04:05, stopped at 04:20: the inventory step failed in 14 ELFs, LandR (its species crosswalk) not
+  ## in the project library
+  ## 2026-12-05: casfriVintage again, LandR added to the global script's packages
+  casfriVintage_b = list(
+    elfs = c("14.3", "14.1", "14.2", "14.4", "13.1", "13.2.1", "13.2.2", "12.3", "12.1_2", "10.2.1", "10.3.1_2",
+             "9.1.1", "9.1.2", "9.2.1", "4.3", "10.2.2", "11.1_2", "11.3", "11.4", "12.4", "15.1", "15.2.1",
+             "15.2.2", "3.1.1_2", "4.1", "4.2.1", "4.2.2", "5.1.1", "5.1.2", "5.1.3", "5.2.1", "5.2.2", "5.3.1",
+             "5.3.2", "6.1.1", "6.1.2", "6.1.3", "6.2.1", "6.2.2", "6.2.3", "6.3.1", "6.3.2", "6.4", "6.5",
+             "6.6.1", "6.6.2", "7.1", "8.1_2", "9.2.2", "9.2.3", "9.3"),
     dots = list(.steps = "inventory,inventoryHoldout,lidarHoldout", .lidarCores = 3L), workers = 6L)
 )
 

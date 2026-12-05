@@ -36,6 +36,7 @@ proj <- SpaDES.project::setupProject(
   packages = c("PredictiveEcology/forestInputs@validation (>= 0.0.1.9014)", # 9014: CASFRI vintage; lidar tiles without metrics
                "PredictiveEcology/reproducible@development (>= 3.2.1.9092)",
                "httr2", # reproducible downloads with retries through it; without it, one try (lidar tiles failed)
+               "PredictiveEcology/LandR@development", # the inventory step's species crosswalk (sppEquivalencies_CA)
                "JWTurn/hsaCEtool", "nanoparquet", "geodata", "data.table", "terra"),
   require = c("forestInputs", "data.table", "terra")
 )
