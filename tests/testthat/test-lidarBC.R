@@ -79,6 +79,19 @@ test_that("prepInputsLidarBC: each tile onto the grid; two callers with their ow
   expect_true(dir.exists(file.path(d, "cache")))
 })
 
+test_that("prepInputsLidarBC says so when no tile lies over the study area", {
+  skip_if_not_installed("terra")
+  skip_if_not_installed("withr")
+  d <- withr::local_tempdir()
+  indexUrl <- .fakeServer(d)
+  local_mocked_bindings(.input = function(name, field = "url", year = NULL) indexUrl)
+  rtm <- terra::rast(nrows = 1, ncols = 2, xmin = 0, xmax = 80, ymin = 0, ymax = 40, crs = "EPSG:3153")
+  ## a study area with no cells inside the grid's rectangle, as in ELFs 12.3 and 13.2.1
+  m <- terra::init(rtm, NA_real_)
+  expect_message(h <- prepInputsLidarBC(rtm, file.path(d, "elf"), maskTo = m), "no tiles over the study area")
+  expect_null(h)
+})
+
 test_that("prepInputsLidarBC with cores = 2 gives the same grid, in separate R processes", {
   skip_if_not_installed("terra")
   skip_if_not_installed("withr")

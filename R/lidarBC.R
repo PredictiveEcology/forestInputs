@@ -55,7 +55,10 @@ prepInputsLidarBC <- function(rasterToMatch, destinationPath, metric = "chm_p95"
                     fun = "terra::vect")
   tiles <- idx[idx$status %in% status & !is.na(idx$objstore) & nzchar(idx$objstore)]
   tiles <- .lidarTilesOver(tiles, rtm, if (!is.null(maskTo)) .asRast(maskTo))
-  if (!nrow(tiles)) return(NULL)
+  if (!nrow(tiles)) {
+    message("LidarBC: no tiles over the ", if (is.null(maskTo)) "grid" else "study area")
+    return(NULL)
+  }
   jobs <- .lidarJobs(tiles, rtm, destinationPath, cachePath)
   message("LidarBC: ", nrow(tiles), " tiles in ", length(jobs), " map sheets over the grid")
   shared <- getOption("reproducible.destinationPathShared")

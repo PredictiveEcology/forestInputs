@@ -133,9 +133,9 @@ getOrUpdatePkg(c("Require", "SpaDES.project"), c("2.1.1", "1.2.0.9034")) # only 
              "5.3.2", "6.1.1", "6.1.2", "6.1.3", "6.2.1", "6.2.2", "6.2.3", "6.3.1", "6.3.2", "6.4", "6.5",
              "6.6.1", "6.6.2", "7.1", "8.1_2", "9.2.2", "9.2.3", "9.3"),
     dots = list(.steps = "inventory,inventoryHoldout,lidarHoldout", .lidarCores = 3L), workers = 6L),
-  ## 2026-12-05: casfriVintage_b done (52 DONE). 12.3 and 13.2.1 had a lidarHoldout marker but no lidar tables:
-  ## three overlapping Dec 4 runs started their lidar step and none finished. Markers moved to
-  ## .done_lidarHoldout.stale.rds, so the step reruns here.
+  ## 2026-12-05: casfriVintage_b done (52 DONE). 12.3 and 13.2.1 had a lidarHoldout marker but no lidar tables,
+  ## so the step was rerun here. Done 08:15, again no tables: no LidarBC tile lies over either ELF's cells (only
+  ## over its rectangle), so none is right. prepInputsLidarBC() now says so.
   lidarRedo = list(elfs = c("13.2.1", "12.3"),
                    dots = list(.steps = "lidarHoldout", .lidarCores = 3L), workers = 2L)
 )
