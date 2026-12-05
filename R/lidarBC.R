@@ -190,7 +190,11 @@ prepInputsLidarBC <- function(rasterToMatch, destinationPath, metric = "chm_p95"
   if (length(nm) != 1L) stop("expected one canopy structure metrics file in ", z, call. = FALSE)
   r <- terra::rast(paste0("/vsizip/", z, "/", nm))
   if (!metric %in% names(r)) stop("no band \"", metric, "\" in the canopy structure metrics", call. = FALSE)
-  r <- terra::toMemory(r[[metric]])
+  ## the values, not terra::toMemory(): toMemory() (terra 1.9.50; src/read.cpp:323 and :337 in 1.9-63) marks the
+  ## source as in memory before readStop(), which then never closes it, so each call left the zip open with
+  ## its GDAL state: about 50 MB a tile, 380 GB in 9.1.1's three lidar workers (2026-12-04)
+  r <- r[[metric]]
+  r <- terra::rast(r, vals = terra::values(r))
   out <- c(r, terra::init(r, year))
   names(out) <- c("height", "year")
   out

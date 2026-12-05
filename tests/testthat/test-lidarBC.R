@@ -21,6 +21,13 @@ test_that(".lidarCSM reads one metric inside a tile zip, in memory, with the yea
   expect_equal(terra::values(r[["height"]], mat = FALSE), c(10, 20, 30, 40, 50, 60, 70, 80))
   expect_equal(unique(terra::values(r[["year"]], mat = FALSE)), 2024)
   expect_error(forestInputs:::.lidarCSM(z, "chm_p99", 2024L), "no band")
+  ## the zip is closed again: terra::toMemory() left it open, one more file per tile (Linux only: /proc)
+  if (dir.exists("/proc/self/fd")) {
+    nOpen <- function() length(list.files("/proc/self/fd"))
+    before <- nOpen()
+    for (i in 1:5) forestInputs:::.lidarCSM(z, "chm_p95", 2024L)
+    expect_equal(nOpen(), before)
+  }
   ## a "~" path: GDAL does not expand it inside /vsizip/
   withr::local_envvar(HOME = d)
   expect_equal(terra::values(forestInputs:::.lidarCSM("~/t1.zip", "chm_p95", 2024L)[["height"]], mat = FALSE)[1], 10)
