@@ -8,6 +8,7 @@ export(prepInputsFireYear)
 export(prepInputsStandAgeMap)
 export(replaceAgeInFires)
 export(scanfiUrlRemap)
+export(standAgeFromEvents)
 importFrom(data.table,
   ":=",
   .N,
