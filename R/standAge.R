@@ -247,7 +247,7 @@ prepInputsStandAgeMap <- function(
       maskWithRTM <- FALSE
     }
 
-    standAgeMap <- Cache(
+    standAgeMap <- .withBrowserUserAgent(Cache(
       prepInputs,
       ...,
       maskWithRTM = maskWithRTM,
@@ -256,7 +256,7 @@ prepInputsStandAgeMap <- function(
       destinationPath = destinationPath,
       url = ageURL,
       rasterToMatch = rasterToMatch
-    )
+    ))
   }
 
   #get NFDB fires
