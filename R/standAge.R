@@ -165,12 +165,12 @@ prepInputsStandAgeMap <- function(
         NAflag(fire_NTEMS) <- 0
         NAflag(harvest_NTEMS) <- 0
 
-        baseKNN <- prepInputs(
+        baseKNN <- .withBrowserUserAgent(prepInputs(
           url = .input("knn_age", year = 2001),
           destinationPath = destinationPath,
           to = standAgeMap,
           method = "near"
-        )
+        ))
         newVals <- data.table::data.table(
           fireYear = as.vector(fire_NTEMS),
           harvestYear = as.vector(harvest_NTEMS),
