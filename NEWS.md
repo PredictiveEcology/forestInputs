@@ -1,5 +1,9 @@
 # forestInputs (development version)
 
+* CanLaD, Pre-CanLaD and kNN stand age now download from `download-telecharger.services.geo.ca`. The old
+  host, `ftp.maps.canada.ca`, has not answered since 2026-12-06. The new host refuses `.tif` files unless
+  the request carries a full browser user agent; set `options(reproducible.useragent = )` to one.
+  Cached calls whose key includes these URLs run again once.
 * `prepInputsFireYear()` reads a fire year stored as text as the year. It gave factor codes 1, 2, ...,
   so the map was entirely `NA` (#4).
 * `prepInputsDisturbanceYear(polygon = )` no longer partially matches `polygonAgreement`, because
