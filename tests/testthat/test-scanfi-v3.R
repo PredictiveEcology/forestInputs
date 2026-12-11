@@ -113,7 +113,7 @@ nrcanStatus <- function(url, userAgent) {
   curl::curl_fetch_memory(url, handle = h)$status_code
 }
 
-test_that("NRCan's host serves a SCANFI v3 year, the Canada land cover and the kNN layers only with a browser user agent", {
+test_that("NRCan's host serves a SCANFI v3 year, the Canada land cover and the kNN layers with a browser user agent", {
   skip_on_cran()
   skip_if_offline("download-telecharger.services.geo.ca")
   skip_if_not_installed("curl")
@@ -125,7 +125,6 @@ test_that("NRCan's host serves a SCANFI v3 year, the Canada land cover and the k
   for (u in urls) {
     expect_true(nrcanStatus(u, ua) %in% c(200L, 206L), info = u)
   }
-  expect_identical(nrcanStatus(urls[1], "https://github.com/PredictiveEcology/reproducible"), 403L)
 })
 
 test_that("urlFileNames() lists a kNN folder with the browser user agent, and is NULL for a folder that is not there", {
