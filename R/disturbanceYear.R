@@ -144,7 +144,7 @@ prepInputsDisturbanceYear <- function(
   canladYears <- if ("CanLaD" %in% sources && latestYear >= canladStart) seq(canladStart, latestYear + 1L) else integer(0)
   canlad <- lapply(canladYears, function(y) {
     f <- sprintf(canladFile, y)
-    r <- tryCatch(.withBrowserUserAgent(reproducible::prepInputs(
+    r <- tryCatch(withBrowserUserAgent(reproducible::prepInputs(
       targetFile = f, url = if (is.null(canladURL)) NULL else paste(canladURL, f, sep = "/"),
       destinationPath = destinationPath, cropTo = rasterToMatch, projectTo = NA, maskTo = NA, writeTo = NULL)),
       error = function(e) if (y > latestYear) NULL else stop(e)) # next year's file may not exist yet
@@ -155,7 +155,7 @@ prepInputsDisturbanceYear <- function(
   names(canlad) <- canladYears
   preCanlad <- list(fire = list(), harvest = list())
   if ("PreCanLaD" %in% sources && earliestYear < canladStart) {
-    rd <- function(f) .withBrowserUserAgent(reproducible::prepInputs(
+    rd <- function(f) withBrowserUserAgent(reproducible::prepInputs(
       targetFile = f, url = if (is.null(preCanladURL)) NULL else paste(preCanladURL, f, sep = "/"),
       destinationPath = destinationPath, cropTo = rasterToMatch, projectTo = NA, maskTo = NA, writeTo = NULL))
     yr <- rd(preCanladFiles[["year"]])

@@ -35,8 +35,16 @@ inputsTable <- function(name = NULL) {
   tab
 }
 
-## One field of one row of the inputs table: the row `name`, and `year` when the name has a row
-## per year. Errors unless exactly one row matches.
+#' One field of one row of the inputs table
+#'
+#' @param name the row's `name`.
+#' @param field the column to return, `"url"` by default.
+#' @param year the row's `year`, when `name` has a row per year.
+#'
+#' @return the field of the one row that matches; an error unless exactly one does.
+#'
+#' @keywords internal
+#' @export
 .input <- function(name, field = "url", year = NULL) {
   tab <- inputsTable(name)
   if (!is.null(year)) {

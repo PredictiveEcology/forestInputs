@@ -1,5 +1,11 @@
 # forestInputs (development version)
 
+* SCANFI v3 land cover, the Canada land cover (2005, 2010, 2015) and the kNN species and biomass layers moved here from
+  LandR, with their sources in `inputsTable()` (`scanfi_lcc_v3`, `canada_lcc`, `knn_species`, `knn_biomass`) on
+  `download-telecharger.services.geo.ca`, since `ftp.maps.canada.ca` has not answered since 2026-12-06.
+  New `prepInputsSCANFIv3LCC()`, `scanfiV3ToCanadaLCC`, `scanfiV3Years`, `prepInputsLCC()` and `urlFileNames()`
+  (lists a web folder, with a browser user agent). `withBrowserUserAgent()` is now exported, so LandR can
+  download the kNN layers the same way. A failed SCANFI v3 download no longer points to the old host.
 * CanLaD, Pre-CanLaD and kNN stand age now download from `download-telecharger.services.geo.ca`. The old
   host, `ftp.maps.canada.ca`, has not answered since 2026-12-06. The new host refuses `.tif` files unless
   the request carries a full browser user agent, so these downloads send one, unless

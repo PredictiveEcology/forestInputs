@@ -1,5 +1,5 @@
 test_that("NRCan downloads get a browser user agent unless the user set one", {
-  ua <- function() .withBrowserUserAgent(getOption("reproducible.useragent"))
+  ua <- function() withBrowserUserAgent(getOption("reproducible.useragent"))
   withr::local_options(reproducible.useragent = reproducible::reproducibleOptions()[["reproducible.useragent"]])
   expect_identical(ua(), forestInputs:::.browserUserAgent)
   withr::local_options(reproducible.useragent = NULL)
