@@ -61,7 +61,7 @@ scanfiV3ToCanadaLCC <- data.frame(
   if (!(year %in% scanfiV3Years)) {
     stop("SCANFI V3 Landcover does not exist for this year")
   }
-  sprintf(.input("scanfi_lcc_v3"), as.integer(year))
+  sprintf(inputsUrl("scanfi_lcc_v3"), as.integer(year))
 }
 
 ## Recode a SCANFI v3 land-cover `SpatRaster` (codes 1-20, NA for NoData) to Canada LCC codes, per scanfiV3ToCanadaLCC.

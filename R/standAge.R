@@ -97,7 +97,7 @@ prepInputsStandAgeMap <- function(
     destinationPath = NULL,
     writeTo = NULL,
     firePerimeters = NULL,
-    fireURL = .input("nfdb"),
+    fireURL = inputsUrl("nfdb"),
     fireFun = "terra::vect",
     fireField = "YEAR",
     ...
@@ -115,7 +115,7 @@ prepInputsStandAgeMap <- function(
     if (dataVersion == "V1") {
       #SCANFI V1 has only one dataYear so age is adjusted using NTEMS disturbance layers
       if (is.null(ageURL)) {
-        ageURL <- .input("scanfi_age_v1")
+        ageURL <- inputsUrl("scanfi_age_v1")
       }
 
       standAgeMap <- .withSCANFIAccess(
@@ -151,13 +151,13 @@ prepInputsStandAgeMap <- function(
         )
         # Download and align NTEMS fire and harvest disturbance layers
         fire_NTEMS <- prepInputs(
-          url = .input("ntems_fire_2020"),
+          url = inputsUrl("ntems_fire_2020"),
           destinationPath = destinationPath,
           to = standAgeMap,
           method = "near"
         )  |> Cache(.functionName = "prepInputs_CA_ForestFire1985to2020")
         harvest_NTEMS <- prepInputs(
-          url = .input("ntems_harvest_2020"),
+          url = inputsUrl("ntems_harvest_2020"),
           destinationPath = destinationPath,
           to = standAgeMap,
           method = "near"
@@ -166,7 +166,7 @@ prepInputsStandAgeMap <- function(
         NAflag(harvest_NTEMS) <- 0
 
         baseKNN <- withBrowserUserAgent(prepInputs(
-          url = .input("knn_age", year = 2001),
+          url = inputsUrl("knn_age", year = 2001),
           destinationPath = destinationPath,
           to = standAgeMap,
           method = "near"
@@ -208,7 +208,7 @@ prepInputsStandAgeMap <- function(
         if (!as.character(dataYear) %in% v2years) {
           stop("SCANFI V2 data is currently available for ", paste(v2years, collapse = ", "), " only")
         }
-        ageURL <- .input("scanfi_age_v2", year = dataYear)
+        ageURL <- inputsUrl("scanfi_age_v2", year = dataYear)
       }
 
       standAgeMap <- .withSCANFIAccess(
@@ -237,7 +237,7 @@ prepInputsStandAgeMap <- function(
         if (!as.character(dataYear) %in% inputsTable("knn_age")$year) {
           stop("KNN data is available for 2001 or 2011 only")
         }
-        ageURL <- .input("knn_age", year = dataYear)
+        ageURL <- inputsUrl("knn_age", year = dataYear)
       } else {
         stop("unrecognized dataSource")
       }

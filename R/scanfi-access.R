@@ -127,7 +127,7 @@
 ## ---------------------------------------------------------------------------
 
 ## The folder of SCANFI v3's files, to download a year's file from by hand.
-.scanfiV3FolderURL <- function() dirname(.input("scanfi_lcc_v3"))
+.scanfiV3FolderURL <- function() dirname(inputsUrl("scanfi_lcc_v3"))
 
 ## Does this error look like the v3 https server refusing or dropping us? A bare status
 ## code is enough here because this is only ever applied to a known SCANFI v3 fetch.

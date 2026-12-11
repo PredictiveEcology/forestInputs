@@ -6,6 +6,9 @@
   New `prepInputsSCANFIv3LCC()`, `scanfiV3ToCanadaLCC`, `scanfiV3Years`, `prepInputsLCC()` and `urlFileNames()`
   (lists a web folder, with a browser user agent). `withBrowserUserAgent()` is now exported, so LandR can
   download the kNN layers the same way. A failed SCANFI v3 download no longer points to the old host.
+  New exported `inputsUrl()` (was the internal `.input()`): the URL, or another field, of one row of `inputsTable()`.
+  Needs reproducible >= 3.3.0.9001, whose COG read sends the browser user agent to GDAL, so a SCANFI v3 year
+  is read only over the study area instead of downloaded whole (reproducible#714).
 * CanLaD, Pre-CanLaD and kNN stand age now download from `download-telecharger.services.geo.ca`. The old
   host, `ftp.maps.canada.ca`, has not answered since 2026-12-06. The new host refuses `.tif` files unless
   the request carries a full browser user agent, so these downloads send one, unless

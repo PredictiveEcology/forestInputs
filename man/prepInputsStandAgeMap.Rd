@@ -17,7 +17,7 @@ prepInputsStandAgeMap(
   destinationPath = NULL,
   writeTo = NULL,
   firePerimeters = NULL,
-  fireURL = .input("nfdb"),
+  fireURL = inputsUrl("nfdb"),
   fireFun = "terra::vect",
   fireField = "YEAR",
   ...

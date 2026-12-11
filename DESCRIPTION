@@ -28,7 +28,7 @@ Depends:
 Imports:
     data.table,
     methods,
-    reproducible (>= 3.2.1.9103),
+    reproducible (>= 3.3.0.9001),
     stats,
     terra,
     utils

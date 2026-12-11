@@ -120,8 +120,8 @@ test_that("NRCan's host serves a SCANFI v3 year, the Canada land cover and the k
 
   ua <- withBrowserUserAgent(getOption("reproducible.useragent"))
   urls <- c(forestInputs:::.scanfiV3Url(1985), forestInputs:::.scanfiV3Url(2025),
-            forestInputs:::.input("canada_lcc", year = 2010),
-            forestInputs:::.input("knn_biomass", year = 2011))
+            inputsUrl("canada_lcc", year = 2010),
+            inputsUrl("knn_biomass", year = 2011))
   for (u in urls) {
     expect_true(nrcanStatus(u, ua) %in% c(200L, 206L), info = u)
   }
@@ -131,7 +131,7 @@ test_that("urlFileNames() lists a kNN folder with the browser user agent, and is
   skip_on_cran()
   skip_if_offline("download-telecharger.services.geo.ca")
 
-  files <- urlFileNames(forestInputs:::.input("knn_species", year = 2011))
+  files <- urlFileNames(inputsUrl("knn_species", year = 2011))
   expect_true("NFI_MODIS250m_2011_kNN_Species_Pice_Mar_v1.tif" %in% files)
   expect_null(urlFileNames("https://download-telecharger.services.geo.ca/pub/nrcan_rncan/no_such_folder/"))
 })

@@ -35,9 +35,9 @@ prepInputsLCC <- function(
     if (!as.character(year) %in% inputsTable("canada_lcc")$year) {
       stop("Other LCC covers don't exist yet.")
     }
-    dots$url <- .input("canada_lcc", year = year)
-    dots$targetFile <- reproducible::asPath(.input("canada_lcc", "target_file", year = year))
-    dots$archive <- reproducible::asPath(.input("canada_lcc", "archive", year = year))
+    dots$url <- inputsUrl("canada_lcc", year = year)
+    dots$targetFile <- reproducible::asPath(inputsUrl("canada_lcc", "target_file", year = year))
+    dots$archive <- reproducible::asPath(inputsUrl("canada_lcc", "archive", year = year))
   } else {
     ## try to guess targetFile/archive if not passed
     urlFile <- basename(dots$url)
