@@ -2,12 +2,19 @@
 
 export(disturbancesByYear)
 export(inputsTable)
+export(inputsUrl)
 export(lastDisturbanceYear)
 export(prepInputsDisturbanceYear)
 export(prepInputsFireYear)
+export(prepInputsLCC)
+export(prepInputsSCANFIv3LCC)
 export(prepInputsStandAgeMap)
 export(replaceAgeInFires)
 export(scanfiUrlRemap)
+export(scanfiV3ToCanadaLCC)
+export(scanfiV3Years)
+export(urlFileNames)
+export(withBrowserUserAgent)
 importFrom(data.table,
   ":=",
   .N,

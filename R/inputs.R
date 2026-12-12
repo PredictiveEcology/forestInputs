@@ -35,9 +35,20 @@ inputsTable <- function(name = NULL) {
   tab
 }
 
-## One field of one row of the inputs table: the row `name`, and `year` when the name has a row
-## per year. Errors unless exactly one row matches.
-.input <- function(name, field = "url", year = NULL) {
+#' The URL (or another field) of one input
+#'
+#' Where forestInputs, and LandR through it, download each input: one row of [inputsTable()].
+#'
+#' @param name the row's `name`.
+#' @param field the column to return, `"url"` by default.
+#' @param year the row's `year`, when `name` has a row per year.
+#'
+#' @return the field of the one row that matches; an error unless exactly one does.
+#'
+#' @export
+#' @examples
+#' inputsUrl("knn_biomass", year = 2011)
+inputsUrl <- function(name, field = "url", year = NULL) {
   tab <- inputsTable(name)
   if (!is.null(year)) {
     keep <- tab$year %in% as.character(year)

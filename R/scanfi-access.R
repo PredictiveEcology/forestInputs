@@ -117,3 +117,82 @@
          call. = FALSE)
   })
 }
+
+## ---------------------------------------------------------------------------
+## Messaging for SCANFI v3 access failures
+##
+## V3 is served directly by NRCan (no Google Drive layer), so a failure here is
+## usually a network hiccup or an outage, not a permissions problem, and the
+## guidance differs from .withSCANFIAccess() above.
+## ---------------------------------------------------------------------------
+
+## The folder of SCANFI v3's files, to download a year's file from by hand.
+.scanfiV3FolderURL <- function() dirname(inputsUrl("scanfi_lcc_v3"))
+
+## Does this error look like the v3 https server refusing or dropping us? A bare status
+## code is enough here because this is only ever applied to a known SCANFI v3 fetch.
+.isSCANFIv3AccessError <- function(e) {
+  msg <- paste(conditionMessage(e), collapse = "\n")
+
+  grepl("(^|[^0-9])(403|404)([^0-9]|$)", msg) ||
+    grepl(
+      "forbidden|could not open|cannot open|curl error|timed? ?out|connection",
+      msg,
+      ignore.case = TRUE
+    )
+}
+
+.scanfiV3AccessMessage <- function(e, what, dataYear = NULL, offline = FALSE) {
+  qualifier <- paste(c("V3", dataYear), collapse = " ")
+  host <- "download-telecharger.services.geo.ca"
+  folderWay <- paste0("download the year's file from ", .scanfiV3FolderURL(),
+                      " (the server refuses a request without a browser user agent)")
+
+  if (offline) {
+    reason <- paste0(
+      ": no internet connection, so NRCan's server (", host, ") could not be reached.\n\n",
+      "SCANFI v3 is read from that server as one large Cloud-Optimized GeoTIFF per year, so\n",
+      "on this machine the year's file must already be local."
+    )
+    ways <- c("run once on a machine with internet, so the file is downloaded",
+              paste0("or ", folderWay, " on a machine with internet"))
+  } else {
+    reason <- paste0(
+      ".\n\n",
+      "SCANFI v3 is read from NRCan's server (", host, ") as one large\n",
+      "Cloud-Optimized GeoTIFF per year; the server can be slow or unreachable under load.\n",
+      "It answers 403 to a request without a browser user agent: forestInputs sends one unless\n",
+      "options(reproducible.useragent) is set to something else."
+    )
+    ways <- c("retry later", paste0("or ", folderWay, " instead"))
+  }
+
+  paste0(
+    "Could not download ",
+    what,
+    if (nzchar(qualifier)) paste0(" (", qualifier, ")") else "",
+    reason, "\n\n",
+    "To resolve it:\n",
+    paste0("  * ", ways, "\n", collapse = ""),
+    "\n",
+    "Original error:\n",
+    paste0("  ", strsplit(paste(conditionMessage(e), collapse = "\n"), "\n")[[1]], collapse = "\n")
+  )
+}
+
+## Wrap a SCANFI v3 read so an access failure explains itself. With no internet
+## (reproducible::isConnectionError()) retrying never helps, so the message says the
+## file must already be local instead. Anything else is re-thrown untouched.
+.withSCANFIv3Access <- function(expr, what, dataYear = NULL, enabled = TRUE) {
+  if (!isTRUE(enabled)) {
+    return(expr)
+  }
+
+  tryCatch(expr, error = function(e) {
+    offline <- reproducible::isConnectionError(e)
+    if (!offline && !.isSCANFIv3AccessError(e)) {
+      stop(e)
+    }
+    stop(.scanfiV3AccessMessage(e, what, dataYear, offline), call. = FALSE)
+  })
+}
