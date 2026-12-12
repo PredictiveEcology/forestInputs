@@ -115,8 +115,8 @@ nrcanStatus <- function(url, userAgent) {
 
 test_that("NRCan's host serves a SCANFI v3 year, the Canada land cover and the kNN layers with a browser user agent", {
   skip_on_cran()
+  skip_if_not_installed("curl") # skip_if_offline() needs it
   skip_if_offline("download-telecharger.services.geo.ca")
-  skip_if_not_installed("curl")
 
   ua <- withBrowserUserAgent(getOption("reproducible.useragent"))
   urls <- c(forestInputs:::.scanfiV3Url(1985), forestInputs:::.scanfiV3Url(2025),
@@ -129,6 +129,7 @@ test_that("NRCan's host serves a SCANFI v3 year, the Canada land cover and the k
 
 test_that("urlFileNames() lists a kNN folder with the browser user agent, and is NULL for a folder that is not there", {
   skip_on_cran()
+  skip_if_not_installed("curl") # skip_if_offline() needs it
   skip_if_offline("download-telecharger.services.geo.ca")
 
   files <- urlFileNames(inputsUrl("knn_species", year = 2011))
